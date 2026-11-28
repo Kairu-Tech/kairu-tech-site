@@ -407,3 +407,23 @@ body[data-portal] .portal-dashboard{margin:0 0 18px}
 @media(max-width:700px){.report-results{grid-template-columns:1fr}.report-results .finance-primary{grid-row:1}.portal-growth .portal-finance{grid-template-columns:1fr 1fr}.report-results .scenario{border:1px solid var(--line)}}
 
 .finance-primary .report-info{color:#fff}.portal-growth .source-heading{flex-wrap:wrap}
+
+.zentynel-wordmark{display:flex;flex-direction:column;gap:2px}.zentynel-wordmark strong{font-size:1.8rem;letter-spacing:-.04em;color:#122b51}.zentynel-wordmark small{font-size:.8rem;color:#5b6b82}body[data-report-brand="zentynel"] .portal-bar{border-bottom-color:#c9d8eb}
+
+/* Identidad del informe privado de Zentynel. */
+body[data-report-brand="zentynel"]{--accent:#315f17;--light:#effbdd}
+.zentynel-wordmark img{width:min(260px,60vw);height:auto;object-fit:contain;display:block}
+body[data-report-brand="zentynel"] .portal-bar{background:#142f33;color:#e7f4ef;border-bottom:3px solid #acff45}
+body[data-report-brand="zentynel"] .portal-bar .zentynel-wordmark small{color:#d2e5df}
+body[data-report-brand="zentynel"] .portal-bar a{color:#e7f4ef}
+body[data-report-brand="zentynel"] .portal-bar button{background:#203f43;color:#edffe0;border-color:#5b797b}
+body[data-report-brand="zentynel"] .login-card>.brand{background:#142f33;padding:18px;border-radius:10px}
+body[data-report-brand="zentynel"] .login-card .zentynel-wordmark small{color:#d2e5df}
+body[data-report-brand="zentynel"] .finance-primary{background:linear-gradient(125deg,#173c40,#0f292c);border-color:#173c40}
+body[data-report-brand="zentynel"] .finance-primary strong{color:#acff45}
+body[data-report-brand="zentynel"] .portal-growth{background:#f2fbe8;border-color:#d1e8b9}
+body[data-report-brand="zentynel"] .portal-growth h3{color:#284620}
+body[data-report-brand="zentynel"] .portal-growth .growth-primary{background:#e6f6d3;border-color:#badb95}
+body[data-report-brand="zentynel"] .portal-growth .growth-primary strong{color:#315f17}
+body[data-report-brand="zentynel"] .report-info{color:#315f17}
+body[data-report-brand="zentynel"] .finance-primary .report-info{color:#acff45}
