@@ -400,3 +400,5 @@ body[data-portal] .portal-dashboard{margin:0 0 18px}
 
 .growth-summary strong{font-size:1.6rem;color:#2563eb}.growth-summary{border-left:4px solid #2563eb}
 #opportunity-main #offering-notice{margin:8px 16px;font-size:.875rem}
+
+.portal-growth{margin:14px 0 18px;padding:16px;border:1px solid #bed4ff;border-radius:14px;background:#eef5ff}.portal-growth h3{margin:0;color:#173d77}.portal-growth .portal-finance{margin:12px 0}.growth-label{font-size:.875rem;color:#315887}.portal-growth .growth-primary{background:#e0ecff;border-color:#8eb5ff}.portal-growth .growth-primary>strong{color:#174dc5}.portal-growth>.sub{margin-bottom:0}
