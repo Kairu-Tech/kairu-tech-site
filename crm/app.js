@@ -287,17 +287,35 @@ function formField([key,label,typ='text',required=false],data){
   return '<label'+(typ==='textarea'?' class="wide"':'')+'>'+esc(label)+control+(key==='closeDate'?'<small class="sub">Opcional solo en Sin fecha de decisión.</small>':'')+(['forecastCategory','renewalForecastCategory'].includes(key)?'<small class="sub">Interés · cierre esperado · venta ganada.</small>':'')+'</label>'+(key==='name'&&['client','opportunity'].includes(data.kind)?'<div class="wide" id="municipality-name-suggestion"></div>':'');
 }
 const fieldsFor=d=>d.kind==='client'?clientFields:d.kind==='license'?licenseFields:d.kind==='opportunity'?fields:d.kind==='goal'?goalFields:reviewFields;
+function recordBlock(title,content,id=''){
+ return '<section class="editor-section editor-primary"><h3>'+esc(title)+'</h3><div class="fields"'+(id?' id="'+id+'"':'')+'>'+content+'</div></section>';
+}
 function accountEditorFields(d,all){
-  const used=new Set();
-  const render=keys=>all.filter(f=>keys.includes(f[0])).map(f=>{used.add(f[0]);return formField(f,d);}).join('');
-  const identity=['name','project','accountRole','channelType','channelPartner','country','marketSector','entityType','department','sector'];
-  let html='<div id="required-fields"><section class="editor-section editor-primary"><h3>Identificación</h3><div id="identity-fields" class="fields">'+render(identity)+'</div></section></div>';
-  html+='<section class="editor-section editor-primary"><h3>Contactos</h3><div class="fields">'+render(['contacts'])+'</div></section>';
-  html+='<section class="editor-section editor-primary"><h3>Seguimiento</h3><div class="fields">'+render(['clientStatus','priority','next','nextDate','responseStatus'])+'</div></section>';
-  html+='<details id="potential-area" class="editor-section"'+(d.project==='Zentynel'?'':' hidden')+'><summary>Potencial de la cuenta</summary><div class="fields">'+render([...potentialFields,...growthFields].map(f=>f[0]))+'</div><p class="sub">Potencial total · fuera del forecast.</p><p id="potential-notice" role="status"></p>'+button('potential-recalculate','Recalcular con tarifa actual')+'</details>';
-  html+='<details class="editor-section"><summary>Municipio y ubicación</summary><div class="fields">'+render(['municipalityCode','municipality','province','autonomousCommunity','region'])+'</div></details>';
-  html+='<details class="editor-section"><summary>Notas de la cuenta</summary><div class="fields">'+all.filter(f=>!used.has(f[0])).map(f=>formField(f,d)).join('')+'<label class="wide">Motivo del cambio (opcional)<input name="reason" placeholder="Ej. Datos confirmados con el cliente"></label></div></details>';
-  return html;
+ const used=new Set(),render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);return formField(f,d);}).join('');
+ let html='<div id="opportunity-main"><div id="required-fields">';
+ html+=recordBlock('Identificación',render(['project','country','marketSector','entityType','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner']),'identity-fields');
+ html+=recordBlock('Contactos',render(['contacts']));
+ html+=recordBlock('Seguimiento',render(['clientStatus','priority','next','nextDate','responseStatus']));
+ html+=recordBlock('Historial comercial','<div class="wide account-commercial-history">'+(editor.row?accountPurchases(d,true):'<p class="sub">Disponible al guardar la cuenta.</p>')+'</div>');
+ html+='</div></div><div id="opportunity-more" hidden><p class="sub">Guardar cambios guarda toda la ficha.</p>';
+ html+='<section class="editor-section editor-primary" id="potential-area"'+(d.project==='Zentynel'?'':' hidden')+'><h3>Potencial de la cuenta</h3><div class="fields">'+render([...potentialFields,...growthFields].map(f=>f[0]))+'</div><p id="potential-notice" class="sub" role="status"></p><p id="growth-notice" class="sub" role="status"></p>'+button('potential-recalculate','Recalcular tarifa')+'</section>';
+ html+=recordBlock('Responsable y notas',all.filter(f=>!used.has(f[0])).map(f=>formField(f,d)).join(''));
+ return html+'<label class="change-reason">Motivo del cambio (opcional)<input name="reason"></label></div>';
+}
+function licenseEditorFields(d,all){
+ const used=new Set(),render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);return formField(f,d);}).join('');
+ const person={...d,commercialOwnerFirstName:Object.hasOwn(d,'commercialOwnerFirstName')?d.commercialOwnerFirstName:d.commercialOwnerName||''};
+ const ownerRender=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);return formField(f,person);}).join('');
+ let html='<div id="opportunity-main"><div id="required-fields">';
+ html+=recordBlock('Cuenta y licencia',render(['project','clientId','name','department'])+'<div class="wide">'+licenseClassification(d)+'</div>');
+ html+=recordBlock('Contrato actual',render(['users','startDate','endDate','amount','currency']));
+ html+=recordBlock('Renovación',render(['licenseStatus','quoteStatus','quoteReference','quoteDate','renewalAmount','renewalForecastCategory','renewalCloseDate']));
+ html+=recordBlock('Seguimiento',render(['priority','next','nextDate','responseStatus'])+'<div class="wide license-owner-heading">Responsable distinto (opcional)</div>'+ownerRender(['commercialOwnerFirstName','commercialOwnerLastName','commercialOwnerRole','commercialOwnerEmail','commercialOwnerPhone']));
+ html+='</div></div><div id="opportunity-more" hidden><p class="sub">Guardar cambios guarda toda la ficha.</p>';
+ html+=recordBlock('Avisos y condiciones',render(['renewalNotice','renewalTerms','payerType','payerName']));
+ html+=recordBlock('Cobros',render(['saleDate','paymentStatus','paymentDate','invoiceReference','payer','renewalPaymentStatus','renewalPaymentDate','renewalInvoiceReference','renewalPayer']));
+ html+=recordBlock('Notas y datos anteriores',all.filter(f=>!used.has(f[0])).map(f=>f[0]==='commercialOwnerName'?'<input type="hidden" name="commercialOwnerName" value="'+esc(d.commercialOwnerName||'')+'">':formField(f,d)).join(''));
+ return html+'<label class="change-reason">Motivo del cambio (opcional)<input name="reason"></label></div>';
 }
 function opportunityEditorFields(d,all){
  const used=new Set();
@@ -332,6 +350,7 @@ function opportunityPanel(panel){
 function editorFields(d){
   const all=fieldsFor(d);
   if(d.kind==='client')return accountEditorFields(d,all);
+  if(d.kind==='license')return licenseEditorFields(d,all);
   if(d.kind==='opportunity')return opportunityEditorFields(d,all);
   if(!['license','opportunity','client'].includes(d.kind))return '<section class="editor-section"><h3>Datos obligatorios</h3><div id="required-fields" class="fields">'+all.filter(f=>f[3]).map(f=>formField(f,d)).join('')+'</div></section><div class="fields">'+all.filter(f=>!f[3]).map(f=>formField(f,d)).join('')+'</div>';
   const essential=d.kind==='license'
@@ -383,8 +402,10 @@ document.addEventListener('invalid',e=>{
   for(let section=e.target.closest('details');section;section=section.parentElement.closest('details'))section.open=true;
 },true);
 function licenseClassification(d){
-  const client=get(d.clientId)?.data,c=classification(d);
-  return '<details id="license-classification" class="editor-section" open><summary>Clasificación de la cuenta titular</summary>'+(client?'<div class="fields"><div><strong>Sector público / privado</strong><p>'+esc(c.marketSector)+'</p></div><div><strong>Tipo de organismo</strong><p>'+esc(c.entityType||'Por clasificar')+'</p></div></div><p class="sub">Se actualiza desde la ficha de '+esc(client.name)+'.</p>':'<p class="sub">Selecciona la cuenta titular para ver su clasificación.</p>')+'</details>';
+ const account=get(d.clientId)?.data;
+ if(!account)return '<div id="license-classification" class="license-account-context"><p class="sub">Selecciona una cuenta existente.</p></div>';
+ const c=classification({...d,kind:'license'}),contacts=readContacts(account);
+ return '<div id="license-classification" class="license-account-context"><div class="license-account-summary"><strong>'+esc(account.name)+'</strong>'+button('open','Abrir cuenta','data-id="'+esc(account.id)+'"')+'</div><p class="sub">'+esc([c.marketSector,c.entityType,account.country].filter(Boolean).join(' · '))+'</p>'+(contacts.length?'<div class="license-inherited-contacts">'+contacts.map(person=>'<p><strong>'+esc(person.name||'Contacto')+'</strong>'+esc([person.role,person.email,person.phone].filter(Boolean).map(v=>' · '+v).join(''))+'</p>').join('')+'</div>':'<p class="sub">Sin contactos en la cuenta.</p>')+'</div>';
 }
 function importOriginDetails(d){
   const source=d.importOriginal;
@@ -436,16 +457,17 @@ async function persistClosedSale(entry){
  catch(error){if(editor===entry){$('form-error').textContent=(error.code==='PGRST202'?'Ejecuta primero la consulta 19 en Supabase.':error.message)+' Reintenta con la misma solicitud. Si necesitas corregir datos, cierra y revisa primero si la venta se guardó.';const submit=f.querySelector('[type=submit]');submit.disabled=false;submit.textContent='Reintentar guardado';}}
  finally{entry.saving=false;}
 }
-function showEditor(row,kind='opportunity'){
-  const d=row?.data||{licenseStatus:'Por renovar',id:crypto.randomUUID(),kind,project:view==='project'?project:kind==='goal'?fProject:'',stage:'Prospección',priority:'Por revisar',accountRole:'Por clasificar',currency:'EUR',quarter:fQuarter,reviewDate:today()};
+function showEditor(row,kind='opportunity',seed={}){
+  const d=row?.data||{licenseStatus:'Por renovar',id:crypto.randomUUID(),kind,project:view==='project'?project:kind==='goal'?fProject:'',stage:'Prospección',priority:'Por revisar',accountRole:'Por clasificar',currency:'EUR',quarter:fQuarter,reviewDate:today(),...seed};
   editor={row,data:d,...(!row&&kind==='client'?{initialLicenseId:crypto.randomUUID()}: {})};
   const title=row?d.name:kind==='client'?'Nueva cuenta':kind==='license'?'Nueva licencia':kind==='goal'?'Nuevo objetivo':kind==='review'?'Registrar revisión semanal':'Nueva oportunidad';
-  $('modal-content').innerHTML='<header class="dialog-head"><div><span class="record-kind">'+esc(d.kind==='client'?'Cuenta':d.kind==='opportunity'?'Oportunidad':d.kind==='license'?'Licencia':'Ficha')+'</span><h2>'+esc(title)+'</h2></div>'+(d.kind==='opportunity'?'<div class="record-tools">'+button('opportunity-more','Más datos')+(row?button('history','Historial','data-id="'+esc(d.id)+'"'):'')+'</div>':'')+button('close','✕','aria-label="Cerrar ficha"')+'</header>'+
-  '<div class="dialog-body">'+(d.kind==='license'?'<p class="sub">'+esc(accountRole(d))+' · '+esc(channelSummary(d))+' (canal de origen) · Pagador: '+esc(payerDisplay(d))+' · Responsable: '+esc(commercialOwner(d).commercialOwnerName||'Por asignar')+'.</p>':['client','opportunity'].includes(d.kind)?'<p class="editor-intro">'+(d.kind==='client'?'Cuenta · contactos, seguimiento y compras':'Oportunidad · próximos pasos, valor y cierre')+'</p>':'')+'<form id="editor">'+editorFields(d)+saleCloseFields(d)+(!row&&d.kind==='client'?initialLicenseFields():'')+
+  $('modal-content').innerHTML='<header class="dialog-head"><div><span class="record-kind">'+esc(d.kind==='client'?'Cuenta':d.kind==='opportunity'?'Oportunidad':d.kind==='license'?'Licencia':'Ficha')+'</span><h2>'+esc(title)+'</h2></div>'+(['client','license','opportunity'].includes(d.kind)?'<div class="record-tools">'+button('opportunity-more','Más datos')+(row?button('history','Historial','data-id="'+esc(d.id)+'"'):'')+'</div>':'')+button('close','✕','aria-label="Cerrar ficha"')+'</header>'+
+  '<div class="dialog-body">'+(d.kind==='license'?'':['client','opportunity'].includes(d.kind)?'<p class="editor-intro">'+(d.kind==='client'?'Cuenta · contactos, seguimiento y compras':'Oportunidad · próximos pasos, valor y cierre')+'</p>':'')+'<form id="editor">'+editorFields(d)+saleCloseFields(d)+(!row&&d.kind==='client'?initialLicenseFields():'')+
   (d.sourceUrl?'<p class="sub"><a target="_blank" rel="noopener" href="'+esc(d.sourceUrl)+'">Abrir archivo de origen ↗</a></p>':'')+
-  '<p id="form-error" class="error" role="alert"></p><div class="dialog-foot">'+(d.kind==='opportunity'?button('opportunity-back','Volver a la ficha','hidden'):'')+(row&&d.kind!=='opportunity'?button('history','Ver historial','data-id="'+esc(d.id)+'"'):'')+
+  '<p id="form-error" class="error" role="alert"></p><div class="dialog-foot">'+(['client','license','opportunity'].includes(d.kind)?button('opportunity-back','Volver a la ficha','hidden'):'')+(row&&!['client','license','opportunity'].includes(d.kind)?button('history','Ver historial','data-id="'+esc(d.id)+'"'):'')+
   (row&&['client','opportunity','license'].includes(d.kind)?button('activity','Actualizar','data-id="'+esc(d.id)+'"'):'')+
-  (row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(d.kind==='opportunity'?'Guardar cambios':'Guardar')+'</button></div></form>'+(d.kind==='opportunity'?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row&&d.kind==='client'?'<details class="editor-section"><summary>Compras y licencias</summary>'+accountPurchases(d)+'</details>':'')+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(d.kind==='opportunity'?'</div>':'')+'</div>';
+  (row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(['client','license','opportunity'].includes(d.kind)?'Guardar cambios':'Guardar')+'</button></div></form>'+(['client','license','opportunity'].includes(d.kind)?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(['client','license','opportunity'].includes(d.kind)?'</div>':'')+'</div>';
+  const initial=$('editor').querySelector('.initial-license');if(initial&&$('opportunity-main'))$('opportunity-main').append(initial);
   syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();
   if(!$('modal').open)$('modal').showModal();
   $('modal').scrollTop=0;
@@ -521,6 +543,7 @@ document.addEventListener('submit',async e=>{
       }
     }
     if(d.kind==='license'){
+      d.commercialOwnerName=[d.commercialOwnerFirstName,d.commercialOwnerLastName].filter(Boolean).join(' ');
       if(d.licenseStatus==='Renovado')d.renewalForecastCategory='Confirmada';else if(d.licenseStatus==='Finalizada')d.renewalForecastCategory='Fuera de previsión';else if(value(d.renewalAmount)&&!['Probable','Posible','Fuera de previsión'].includes(d.renewalForecastCategory))throw Error('Clasifica la renovación: Cierre previsto, En evaluación o Sin fecha de decisión.');
       if(d.payerType!=='Otra entidad')d.payerName='';
       if(d.payerType==='Otra entidad'&&!d.payerName)throw Error('Indica la entidad que paga la licencia.');
@@ -627,7 +650,7 @@ document.addEventListener('change',e=>{
   }
   if(editor?.data.kind==='license'&&el.closest('#editor')&&el.name==='project'){
     const form=el.closest('form');
-    form.elements.clientId.parentElement.outerHTML=formField(licenseFields.find(([k])=>k==='clientId'),{project:el.value});
+    form.elements.clientId.parentElement.outerHTML=formField(licenseFields.find(([k])=>k==='clientId'),{project:el.value});if($('license-classification'))$('license-classification').outerHTML=licenseClassification({...editor.data,clientId:''});
   }
   if(el.dataset.filter){filters[el.dataset.filter]=el.value;$('results').innerHTML=resultTable();}
   if(el.id==='quarter'){fQuarter=el.value;render();}
@@ -670,6 +693,7 @@ document.addEventListener('click',async e=>{
   if(action==='quick-full'&&row&&!quickState?.saving)showEditor(row);
   if(action==='new-client')showEditor(null,'client');
   if(action==='new-license')showEditor(null,'license');
+  if(action==='new-account-license'&&row)showEditor(null,'license',{clientId:row.data.id,project:row.data.project,department:row.data.department||'',name:row.data.name+' · Licencia'});
   if(action==='goal'||action==='review')showEditor(null,action);
   if(action==='open'&&row)showEditor(row);
   if(action==='activity'&&row)showActivity(row);
@@ -741,7 +765,7 @@ const licenseFields=[
   ['users','Usuarios contratados'],['amount','Importe del periodo','amount'],
   ['currency','Moneda',['EUR','USD','GBP','MXN','CLP']],
   ['renewalTerms','Condiciones de renovación','textarea'],
-  ...ownerFields,...responseFields,
+  ...ownerFields,['commercialOwnerFirstName','Nombre del responsable'],['commercialOwnerLastName','Apellidos'],['commercialOwnerRole','Cargo'],...responseFields,
   ['payerType','Quién paga',['Por confirmar','Cliente','Partner / distribuidor','Otra entidad']],
   ['payerName','Nombre del pagador (si difiere del cliente o partner)'],
   ...quoteFields,
@@ -1085,7 +1109,7 @@ function licensePeriodButton(record){
 function activityTimeline(record){
   if(!['client','license','opportunity'].includes(record.kind))return '';
   const linked=new Set([record.id]);
-  if(record.kind==='client')entries('license').filter(r=>r.data.clientId===record.id).forEach(r=>linked.add(r.record_id));
+  if(record.kind==='client'){entries('license').filter(r=>r.data.clientId===record.id).forEach(r=>linked.add(r.record_id));entries('opportunity').filter(r=>r.data.accountId===record.id).forEach(r=>linked.add(r.record_id));}
   const activities=entries('activity').filter(r=>linked.has(r.data.parentId))
     .sort((a,b)=>String(b.data.date||b.timestamp).localeCompare(String(a.data.date||a.timestamp))||String(b.timestamp).localeCompare(String(a.timestamp)));
   return '<section class="activity-timeline"><h3>Actividad</h3>'+
@@ -1173,6 +1197,9 @@ function renewalPayload(old,form,id){
     renewalTerms:String(form.get('renewalTerms')||'').trim(),
     notes:String(form.get('notes')||'').trim(),
     commercialOwnerName:old.commercialOwnerName||'',
+    commercialOwnerFirstName:Object.hasOwn(old,'commercialOwnerFirstName')?old.commercialOwnerFirstName:old.commercialOwnerName||'',
+    commercialOwnerLastName:old.commercialOwnerLastName||'',
+    commercialOwnerRole:old.commercialOwnerRole||'',
     commercialOwnerEmail:old.commercialOwnerEmail||'',
     commercialOwnerPhone:old.commercialOwnerPhone||''
   };
@@ -1267,9 +1294,9 @@ function salesTotals(list,period=salesPeriod){
 function purchaseTable(list){
  return list.length?'<div class="scroll"><table><thead><tr><th>Compra / concepto</th><th>Cuenta</th><th>Departamento / colectivo</th><th>Venta / cierre previsto</th><th>Importe sin IVA</th><th>Estado comercial</th><th>Cobro</th><th>Fecha de cobro</th><th>Factura / pagador</th></tr></thead><tbody>'+list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(d=>'<tr><td>'+openBtn({id:d.id},d.name)+'</td><td>'+esc(get(d.account)?.data.name||'Sin vincular')+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(d.date||'Por confirmar')+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Por confirmar')+'</td><td>'+tag(d.status)+'</td><td>'+esc(d.status==='Confirmado'?d.payment:'—')+'</td><td>'+esc(d.status==='Confirmado'&&d.payment==='Pagado'?d.paidDate||'Por confirmar':'—')+'</td><td>'+esc([d.invoice,d.payer].filter(Boolean).join(' · ')||'—')+'</td></tr>').join('')+'</tbody></table></div>':blank('Todavía no hay operaciones en esta selección.');
 }
-function accountPurchases(d){
+function accountPurchases(d,compact=false){
  const data=commercialLedger().filter(x=>x.account===d.id);
- return '<section class="editor-section"><h3>Compras y licencias</h3><p class="sub">Compras por moneda.</p>'+button('add-purchase','＋ Añadir compra','data-id="'+esc(d.id)+'"')+' '+button('new-account-opportunity','＋ Nueva oportunidad','data-id="'+esc(d.id)+'"')+' '+button('expansion','＋ Ampliación','data-id="'+esc(d.id)+'"')+purchaseTable(data)+'<h4>Licencias vinculadas</h4>'+entries('license').filter(r=>r.data.clientId===d.id).map(r=>'<div class="record">'+openBtn(r.data,r.data.name,renewalStatus(r.data)+' · '+short(r.data.endDate))+'</div>').join('')+'</section>';
+ return '<section class="editor-section account-purchases">'+(compact?'':'<h3>Compras y licencias</h3><p class="sub">Compras por moneda.</p>')+button('new-account-license','＋ Nueva licencia','data-id="'+esc(d.id)+'"')+' '+button('add-purchase','＋ Añadir compra','data-id="'+esc(d.id)+'"')+' '+button('new-account-opportunity','＋ Nueva oportunidad','data-id="'+esc(d.id)+'"')+' '+button('expansion','＋ Ampliación','data-id="'+esc(d.id)+'"')+purchaseTable(data)+'<h4>Licencias vinculadas</h4>'+entries('license').filter(r=>r.data.clientId===d.id).map(r=>'<div class="record">'+openBtn(r.data,r.data.name,renewalStatus(r.data)+' · '+short(r.data.startDate)+' — '+short(r.data.endDate))+'</div>').join('')+'</section>';
 }
 function sales(){
  const all=commercialLedger(),years=[...new Set([today().slice(0,4),...all.flatMap(d=>[d.date,d.paidDate]).filter(Boolean).map(d=>d.slice(0,4))])].sort().reverse();
