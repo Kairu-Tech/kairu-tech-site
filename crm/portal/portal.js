@@ -64,8 +64,8 @@
  }
  function potentialPanel(panel,preview=false){
   if(panel.project!=='zentynel')return '';
-  const p=potentials.find(v=>v.project===panel.project),priced=Number(p?.growthPriced||0),pending=Number(p?.growthPending||0);
-  return '<section class="portal-growth" aria-label="Potencial de ampliación"><div class="source-heading"><h3>Ampliación por nuevos usuarios</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Ampliación de usuarios','Nuevos usuarios de Zentynel. No incluye otros productos ni servicios. Estimación anual sin onboarding, fuera de los escenarios.')+'</div><div class="portal-finance"><article class="finance-card growth-primary"><span>Licencias adicionales · EUR/año</span><strong>'+esc(priced?money(p.growthAnnual,'EUR'):'—')+'</strong></article><article class="finance-card"><span>Usuarios adicionales</span><strong>'+esc(priced?p.growthUsers:'—')+'</strong></article></div>'+(pending?'<p class="report-alert">'+esc(pending)+' cuentas por revisar</p>':'')+'</section>';
+  const p=potentials.find(v=>v.project===panel.project&&v.scope==='current-clients'),priced=Number(p?.growthPriced||0),pending=Number(p?.growthPending||0);
+  return '<section class="portal-growth" aria-label="Potencial de ampliación"><div class="source-heading"><h3>Ampliación por nuevos usuarios</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Ampliación de usuarios','Solo clientes actuales: potencial menos usuarios contratados. Excluye oportunidades abiertas y otros productos. Fuera de previsión.')+'</div><div class="portal-finance"><article class="finance-card growth-primary"><span>Clientes actuales · EUR/año</span><strong>'+esc(priced?money(p.growthAnnual,'EUR'):'—')+'</strong></article><article class="finance-card"><span>Usuarios adicionales</span><strong>'+esc(priced?p.growthUsers:'—')+'</strong></article></div>'+(pending?'<p class="report-alert">'+esc(pending)+' cuentas por revisar</p>':'')+'</section>';
  }
  function dashboard(panel,financial=panel.financial,preview=false){
   const key=panel.project+(preview?'-preview':'');
