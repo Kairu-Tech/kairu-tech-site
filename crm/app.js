@@ -596,6 +596,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.closest('#editor')&&['potentialUsers','potentialCoveredUsers'].includes(el.name)){if(el.name==='potentialCoveredUsers')editor.coveredManual=true;syncPotential();syncGrowth();}
   if(el.name==='offering'&&$('offering-notice')){const account=el.form.elements.accountId.value;$('offering-notice').innerHTML=el.value==='Renovación'?'Gestiona esta operación desde su licencia, para no duplicar la previsión. '+(account?button('open','Abrir cuenta y licencias','data-id="'+esc(account)+'"'):'Selecciona primero la cuenta existente.'):'';}
   if(el.closest('#editor')&&['stage','closeLicenseMode','closeAccount'].includes(el.name))syncSaleClose();
   if(el.closest('#editor')&&el.name==='closeLicense'){const l=get(el.value)?.data;if(l){for(const [key,value] of [['closeStart',l.startDate],['closeEnd',l.endDate],['closeUsers',l.users],['closeDepartment',l.department]])el.form.elements[key].value=value||'';}}
@@ -1562,7 +1563,7 @@ function growthMetrics(d){
 function syncGrowth(){
  const f=$('editor');if(!f?.elements.potentialCoveredUsers)return;
  const field=f.elements.potentialCoveredUsers;
- if(editor.data.kind==='client'){const c=currentClientContract(editor.data);field.readOnly=true;field.required=false;field.min='0';field.value=c.incomplete?'':String(c.users);field.placeholder=c.incomplete?'Por revisar':'';const d={...editor.data,project:f.elements.project.value,potentialUsers:f.elements.potentialUsers.value,potentialQuote:editor.potentialDraft||editor.data.potentialQuote};const g=currentClientGrowth(d);f.elements.growthUsers.value=g.state==='calculated'?g.users:'';f.elements.growthAnnual.value=g.state==='calculated'?g.annual:'';if($('growth-notice'))$('growth-notice').textContent=g.state==='calculated'?'Clientes actuales · fuera de previsión.':g.reason||'';return;}
+ if(editor.data.kind==='client'){const c=currentClientContract(editor.data);field.readOnly=true;field.required=false;field.min='0';field.value=c.incomplete?'':String(c.users);field.placeholder=c.incomplete?'Por revisar':'';const d={...editor.data,project:f.elements.project.value,potentialUsers:f.elements.potentialUsers.value,potentialQuote:editor.potentialDraft||editor.data.potentialQuote};const g=currentClientGrowth(d);f.elements.growthUsers.value=g.state==='calculated'?g.users:'';f.elements.growthUsers.placeholder=g.state==='calculated'?'':'Por revisar';f.elements.growthAnnual.value=g.state==='calculated'?g.annual:'';f.elements.growthAnnual.placeholder=g.state==='calculated'?'':'Por revisar';if($('growth-notice'))$('growth-notice').textContent=g.state==='calculated'?'Clientes actuales · fuera de previsión.':g.reason||'';return;}
  const contract=contractedUsers({...editor.data,accountId:f.elements.accountId?.value||editor.data.accountId});
  if(!editor.coveredManual&&!value(editor.data.potentialCoveredUsers)&&!contract.hasLicense)field.value=f.elements.operationUsers?.value||'';
  const d={...editor.data,project:f.elements.project.value,potentialUsers:f.elements.potentialUsers.value,potentialCoveredUsers:field.value,operationUsers:f.elements.operationUsers?.value||'',potentialQuote:editor.potentialDraft||editor.data.potentialQuote,accountId:f.elements.accountId?.value||editor.data.accountId};
@@ -1587,14 +1588,20 @@ function growthForecast(all){
 function currentClientContract(d){
  const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&!Number.isNaN(Date.parse(s))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
  const licenses=entries('license').map(r=>r.data).filter(l=>l.clientId===d.id&&l.project===d.project&&l.licenseStatus!=='Finalizada'&&validDate(l.startDate)&&l.startDate<=today()&&(!['Renovado','Renovada'].includes(l.licenseStatus)||validDate(l.endDate)&&l.endDate>=today()));
- const unknownUsers=licenses.some(l=>!Number.isSafeInteger(Number(l.users))||Number(l.users)<1)||entries('license').some(r=>r.data.clientId===d.id&&r.data.project===d.project&&!['Finalizada','Renovado','Renovada'].includes(r.data.licenseStatus)&&!validDate(r.data.startDate));
- return {users:licenses.reduce((n,l)=>n+(Number.isSafeInteger(Number(l.users))&&Number(l.users)>0?Number(l.users):0),0),count:licenses.length,incomplete:unknownUsers,expiredOrUnknown:licenses.some(l=>!validDate(l.endDate)||l.endDate<today())};
+ const missingStart=entries('license').some(r=>r.data.clientId===d.id&&r.data.project===d.project&&!['Finalizada','Renovado','Renovada'].includes(r.data.licenseStatus)&&!validDate(r.data.startDate));
+ const missingUsers=licenses.some(l=>!Number.isSafeInteger(Number(l.users))||Number(l.users)<1),unknownUsers=missingUsers||missingStart;
+ return {users:licenses.reduce((n,l)=>n+(Number.isSafeInteger(Number(l.users))&&Number(l.users)>0?Number(l.users):0),0),count:licenses.length,incomplete:unknownUsers,missingStart,missingUsers,missingEnd:licenses.some(l=>!validDate(l.endDate)),expiredOrUnknown:licenses.some(l=>!validDate(l.endDate)||l.endDate<today())};
 }
 function currentClientGrowth(d){
  if(d.project!=='Zentynel'||!value(d.potentialUsers))return {state:'empty'};
  const c=currentClientContract(d),n=Number(d.potentialUsers),q=d.potentialQuote;
- if(!c.count||['Baja','En pausa'].includes(d.clientStatus))return {state:'pending',reason:'Sin licencia actual confirmada.'};
- if(c.count>1||c.incomplete||c.expiredOrUnknown)return {state:'pending',reason:'Revisa usuarios y vigencia de las licencias.'};
+ if(['Baja','En pausa'].includes(d.clientStatus))return {state:'pending',reason:'Cuenta en baja o en pausa.'};
+ if(c.missingStart)return {state:'pending',reason:'Completa la fecha de inicio de la licencia.'};
+ if(!c.count)return {state:'pending',reason:'Vincula una licencia actual a esta cuenta.'};
+ if(c.count>1)return {state:'pending',reason:'Hay varias licencias: revisa el alcance conjunto.'};
+ if(c.missingUsers)return {state:'pending',reason:'Completa los usuarios contratados en la licencia.'};
+ if(c.missingEnd)return {state:'pending',reason:'Completa el vencimiento de la licencia.'};
+ if(c.expiredOrUnknown)return {state:'pending',reason:'Licencia vencida: confirma y registra su renovación.'};
  if(!Number.isSafeInteger(n)||n<1||n>5000||c.users>5000||!q||q.version!==zentynelPricing.tariff.version)return {state:'pending',reason:'Revisa el potencial y la tarifa.'};
  const potential=zentynelPricing.calculate(n),base=zentynelPricing.calculate(c.users);
  return {state:'calculated',users:Math.max(0,n-c.users),annual:Math.max(0,Math.round((potential.annual-base.annual)*100)/100),covered:c.users,version:q.version};
