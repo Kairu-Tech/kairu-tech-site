@@ -397,3 +397,6 @@ body[data-portal] .portal-dashboard{margin:0 0 18px}
 #modal .dialog-foot [data-action="opportunity-back"]{margin-right:auto}
 @media(max-width:760px){#opportunity-main #identity-fields,#opportunity-main #operation-area>.fields,#opportunity-main .contact-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))}#modal .record-tools{margin-left:0}#modal .dialog-head:has(.record-tools){flex-wrap:wrap}}
 @media(max-width:520px){#opportunity-main #identity-fields,#opportunity-main #operation-area>.fields,#opportunity-main .contact-edit-row{grid-template-columns:minmax(0,1fr)}}
+
+.growth-summary strong{font-size:1.6rem;color:#2563eb}.growth-summary{border-left:4px solid #2563eb}
+#opportunity-main #offering-notice{margin:8px 16px;font-size:.875rem}

@@ -68,6 +68,8 @@ const subsets={
 const departmentOptions=['Policía Local','Policía Nacional','Guardia Civil','Bomberos','Protección Civil','Emergencias','Agentes medioambientales','Servicios municipales','Todo el Ayuntamiento'];
 const locationFields=[['municipalityCode','Municipio de España','municipality'],['municipality','Municipio'],['province','Provincia'],['autonomousCommunity','Comunidad autónoma']];
 const paymentFields=[['paymentStatus','Estado de cobro',['Por confirmar','Pendiente de pago','Pagado']],['paymentDate','Fecha de cobro','date'],['invoiceReference','Referencia de factura'],['payer','Pagador']];
+const offeringsByProject={Zentynel:['Licencia inicial','Piloto','Ampliación de usuarios','Incorporación de otro departamento','Renovación','Servicio adicional'],Flowity:['Piloto','Monitorización de carreteras','Monitorización de redes de agua','Ampliación del servicio','Renovación','Otro servicio'],Metadology:['Diagnóstico inicial','Piloto','Proyecto de implantación','Ampliación del servicio','Renovación','Otro servicio']};
+const growthFields=[['potentialCoveredUsers','Usuarios totales cubiertos tras esta venta','users'],['growthUsers','Usuarios adicionales posibles','calculated'],['growthAnnual','Ampliación potencial anual (€ sin IVA)','calculated']];
 const potentialFields=[['potentialUsers','Usuarios potenciales','users'],['potentialAnnual','Potencial anual recurrente (€ sin IVA)','calculated'],['potentialFirstYear','Potencial del primer año (€ sin IVA)','calculated'],['potentialTariffVersion','Versión de tarifa aplicada','calculated'],['potentialBasis','Detalle del cálculo','calculatedText']];
 const forecastLabels={'Probable':'Cierre previsto','Posible':'En evaluación','Fuera de previsión':'Sin fecha de decisión','Confirmada':'Venta confirmada'};
 const forecastCategories=Object.entries(forecastLabels);
@@ -78,7 +80,7 @@ const fields=[
   ['name','Cuenta / oportunidad','text',true],['project','Proyecto',projects,true],['accountRole','Tipo de cuenta',accountRoles],...channelFields,['stage','Estado comercial',stages,true],...ownerFields,...responseFields,
   ['accountId','Cuenta vinculada','client'],...paymentFields,['organisation','Organismo, empresa, proveedor o partner'],['type','Tipo de oportunidad',types],['marketSector','Sector público / privado',marketSectors],['entityType','Tipo de organismo','entity'],['department','Departamento / colectivo','department'],...locationFields,['sector','Actividad / sector específico'],
   ['country','País','country'],['region','Región','region'],['territory','Comunidad / territorio'],
-  ...operationFields,...commercialValueFields,...potentialFields,['priority','Prioridad',priorities],['risk','Riesgo'],['contacts','Contactos','contacts'],
+  ...operationFields,...commercialValueFields,...potentialFields,...growthFields,['offering','Qué ofrecemos','offering'],['priority','Prioridad',priorities],['risk','Riesgo'],['contacts','Contactos','contacts'],
   ['source','Fuente','textarea'],['need','Necesidad detectada','textarea'],['proposal','Propuesta de valor','textarea'],
   ['meetings','Reuniones','textarea'],['demos','Demos','textarea'],['emails','Emails y comunicaciones','textarea'],
   ['objections','Objeciones','textarea'],...quoteFields,['amount','Valor de la oportunidad sin IVA','amount',true],['currency','Moneda',['EUR','USD','GBP','MXN','CLP','BRL','COP','PEN'],true],['forecastCategory','Previsión de cierre',forecastCategories,true],['probability','Probabilidad anterior (%)','historical'],
@@ -222,7 +224,7 @@ function resultTable(){
   const showProject=view!=='project';
   const dateCell=d=>d.nextDate?new Intl.DateTimeFormat('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(d.nextDate+'T12:00Z')):'—';
   const origin=d=>{const channel=channelDetails(d);return channel.channelType==='Venta directa'?'Venta directa':channel.channelPartner||channel.channelType;};
-  return count+'<div class="scroll"><table class="crm-list"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Departamento / colectivo</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Cobro</th><th>Próxima acción</th><th>Fecha</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div></td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(accountRole(d))+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+(d.amountOrigin?'<small class="amount-origin">'+esc(d.amountOrigin)+'</small>':''):d.project==='Zentynel'&&value(d.potentialAnnual)?'<span class="potential-amount">Potencial '+esc(money(Number(d.potentialAnnual),'EUR'))+'/año</span>':'—')+'</td><td>'+esc(d.stage==='Cierre ganado'?(d.kind==='license'?get(d.id)?.data.renewalPaymentStatus:d.paymentStatus)||'Por confirmar':'—')+'</td><td>'+esc(d.next||'—')+'</td><td class="nobr">'+esc(dateCell(d))+'</td></tr>').join('')+'</tbody></table></div>';
+  return count+'<div class="scroll"><table class="crm-list"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Departamento / colectivo</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Ampliación potencial / año</th><th>Cobro</th><th>Próxima acción</th><th>Fecha</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div></td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(accountRole(d))+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+(d.amountOrigin?'<small class="amount-origin">'+esc(d.amountOrigin)+'</small>':''):'—')+'</td><td>'+growthCell(d)+'</td><td>'+esc(d.stage==='Cierre ganado'?(d.kind==='license'?get(d.id)?.data.renewalPaymentStatus:d.paymentStatus)||'Por confirmar':'—')+'</td><td>'+esc(d.next||'—')+'</td><td class="nobr">'+esc(dateCell(d))+'</td></tr>').join('')+'</tbody></table></div>';
 }
 const goalFields=[['name','Objetivo','text',true],['project','Proyecto',projects,true],['quarter','Trimestre (AAAA-T1 a AAAA-T4)','quarter',true],['currency','Moneda',['EUR','USD','GBP','MXN','CLP','BRL','COP','PEN'],true],['conservative','Conservador','amount'],['base','Base','amount'],['upside','Optimista','amount'],['linked','Sustituir por una oportunidad','link'],['notes','Notas y supuestos','textarea']];
 const reviewFields=[['name','Título','text',true],['reviewDate','Fecha de revisión','date',true],['project','Proyecto',projects],['reviewNext','Próxima revisión','date'],['notes','Decisiones, cambios de prioridad y próximos pasos','textarea',true]];
@@ -240,6 +242,7 @@ function forecast(){
  '<div class="forecast-controls"><label>Trimestre<select id="quarter">'+opts(periods,fQuarter)+'</select></label><label>Proyecto<select id="forecast-project">'+opts(projects,fProject,'Todos')+'</select></label><label>Canal<select id="forecast-channel">'+opts(channelTypes,fChannel,'Todos')+'</select></label><label>Partner / distribuidor<select id="forecast-partner">'+opts(knownPartners(),fPartner,'Todos')+'</select></label></div>'+
  '<div class="grid metrics forecast-metrics">'+metric('Ya vendido',format(0),'Ventas aceptadas formalmente')+metric('Vendido + cierres previstos',format(1),'Incluye los cierres que esperas conseguir')+metric('Si se cierra lo que está en evaluación',format(2),'Vendido + cierres previstos + en evaluación')+'</div>'+
  '<p class="sub">Una estimación por usuarios puede estar En evaluación o en Cierre previsto sin presupuesto enviado. El potencial futuro no se añade mientras no sea una operación concreta.</p>'+
+ growthForecast(all)+
  '<section class="card">'+cardHead('Operaciones del trimestre',ready.length+' incluidas en los escenarios.')+(candidates.length?candidates.map(record).join(''):blank('Sin operaciones para este trimestre.'))+'</section>'+
  '<details class="card"'+(pending.length?' open':'')+'><summary>Datos pendientes o previsión por clasificar · '+pending.length+'</summary><p class="sub">No se han convertido los porcentajes anteriores en categorías. Revisa valor, cierre y previsión antes de incluir cada operación.</p>'+pending.map(record).join('')+'</details>'+
  (goals.length?'<details class="card"><summary>Objetivos anteriores · no incluidos en estos escenarios</summary>'+goals.map(d=>'<div class="record">'+openBtn(d,d.name,d.project)+'</div>').join('')+'</details>':'');
@@ -259,6 +262,7 @@ function formField([key,label,typ='text',required=false],data){
   if(typ==='historical')return '<input type="hidden" name="'+key+'" value="'+esc(data[key]??'')+'">';
   if(typ==='calculated'||typ==='calculatedText')return '<label'+(typ==='calculatedText'?' class="wide"':'')+'>'+esc(label)+(typ==='calculatedText'?'<textarea readonly name="'+key+'">'+esc(data[key]||'')+'</textarea>':'<input readonly name="'+key+'" value="'+esc(data[key]??'')+'">')+'</label>';
   if(typ==='users')return '<label>'+esc(label)+'<input type="number" name="'+key+'" value="'+esc(data[key]??'')+'" min="1" step="1" placeholder="Ej. 200"></label>';
+  if(typ==='offering'){const values=[...new Set([...(offeringsByProject[data.project]||['Otro servicio']),...(data.offering?[data.offering]:[])])];return '<label>Qué ofrecemos<select name="offering">'+opts(values,data.offering||'','Seleccionar')+'</select></label>';}
   if(typ==='municipality')return municipalityEditor(data);
   if(['municipality','province','autonomousCommunity'].includes(key))return '<input type="hidden" name="'+key+'" value="'+esc(data[key]||'')+'">';
   if(typ==='department')return '<label>'+esc(label)+'<input name="department" value="'+esc(data.department||'')+'" list="department-options" placeholder="Ej. Policía Local"><datalist id="department-options">'+departmentOptions.map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist></label>';
@@ -290,7 +294,7 @@ function accountEditorFields(d,all){
   let html='<div id="required-fields"><section class="editor-section editor-primary"><h3>Identificación</h3><div id="identity-fields" class="fields">'+render(identity)+'</div></section></div>';
   html+='<section class="editor-section editor-primary"><h3>Contactos</h3><div class="fields">'+render(['contacts'])+'</div></section>';
   html+='<section class="editor-section editor-primary"><h3>Seguimiento</h3><div class="fields">'+render(['clientStatus','priority','next','nextDate','responseStatus'])+'</div></section>';
-  html+='<details id="potential-area" class="editor-section"'+(d.project==='Zentynel'?'':' hidden')+'><summary>Potencial de la cuenta</summary><div class="fields">'+render(potentialFields.map(f=>f[0]))+'</div><p class="sub">Capacidad total de la cuenta. No se suma al forecast: crea una oportunidad concreta para prever una venta.</p><p id="potential-notice" role="status"></p>'+button('potential-recalculate','Recalcular con tarifa actual')+'</details>';
+  html+='<details id="potential-area" class="editor-section"'+(d.project==='Zentynel'?'':' hidden')+'><summary>Potencial de la cuenta</summary><div class="fields">'+render([...potentialFields,...growthFields].map(f=>f[0]))+'</div><p class="sub">Capacidad total de la cuenta. No se suma al forecast: crea una oportunidad concreta para prever una venta.</p><p id="potential-notice" role="status"></p>'+button('potential-recalculate','Recalcular con tarifa actual')+'</details>';
   html+='<details class="editor-section"><summary>Municipio y ubicación</summary><div class="fields">'+render(['municipalityCode','municipality','province','autonomousCommunity','region'])+'</div></details>';
   html+='<details class="editor-section"><summary>Notas de la cuenta</summary><div class="fields">'+all.filter(f=>!used.has(f[0])).map(f=>formField(f,d)).join('')+'<label class="wide">Motivo del cambio (opcional)<input name="reason" placeholder="Ej. Datos confirmados con el cliente"></label></div></details>';
   return html;
@@ -300,17 +304,17 @@ function opportunityEditorFields(d,all){
  const render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);const labels={operationUsers:'Usuarios de la venta actual',amount:'Importe de la venta sin IVA',potentialUsers:'Usuarios potenciales totales',potentialFirstYear:'Potencial total · primer año sin IVA'};return formField(labels[f[0]]?[f[0],labels[f[0]],...f.slice(2)]:f,d);}).join('');
  const block=(title,content,id='')=>'<section class="editor-section editor-primary"><h3>'+esc(title)+'</h3><div class="fields"'+(id?' id="'+id+'"':'')+'>'+content+'</div></section>';
  const identity=render(['accountId','project','country','marketSector','entityType','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner','contacts']);
- const current=render(['need','forecastBasis','operationUsers','amount','currency']);
- const potential=render(['potentialUsers','potentialFirstYear']);
+ const current=render(['offering','forecastBasis','operationUsers','amount','currency']);
+ const potential=render(['potentialUsers','potentialFirstYear','potentialCoveredUsers','growthUsers','growthAnnual']);
  let html='<div id="opportunity-main"><div id="required-fields">'+block('Cliente y contacto',identity,'identity-fields');
- html+='<section class="editor-section editor-primary"><h3>Qué vamos a vender</h3><div id="operation-area"'+(d.project==='Zentynel'?'':' hidden')+'><div class="fields">'+current+'</div><p id="operation-value-notice" class="sub" role="status"></p>'+button('operation-estimate','Usar estimación por usuarios')+'</div><div id="non-zentynel-value" class="fields"></div><div id="potential-area"'+(d.project==='Zentynel'?'':' hidden')+'><h4>Potencial total detectado</h4><div class="fields">'+potential+'</div><p class="sub">El potencial incluye la venta actual. No se suma al forecast. Importe orientativo del primer año, sin IVA.</p><p id="potential-notice" class="sub" role="status"></p></div></section>';
+ html+='<section class="editor-section editor-primary"><h3>Qué vamos a vender</h3><div id="operation-area"'+(d.project==='Zentynel'?'':' hidden')+'><div class="fields">'+current+'</div><p id="operation-value-notice" class="sub" role="status"></p>'+button('operation-estimate','Usar estimación por usuarios')+'</div><div id="non-zentynel-value" class="fields"></div><p id="offering-notice" class="sub"></p><div id="potential-area"'+(d.project==='Zentynel'?'':' hidden')+'><h4>Potencial total detectado</h4><div class="fields">'+potential+'</div><p class="sub">El potencial total incluye lo cubierto. La ampliación se calcula por diferencia de paquetes anuales, sin repetir onboarding. No entra en los escenarios hasta crear una operación concreta.</p><p id="potential-notice" class="sub" role="status"></p><p id="growth-notice" class="sub" role="status"></p></div></section>';
  html+=block('Estado y próximo paso',render(['stage','priority','next','nextDate']));
  html+=block('Previsión de cierre',render(['forecastCategory','closeDate']))+'</div></div>';
  html+='<div id="opportunity-more" hidden><p class="sub">Los cambios se guardan al pulsar Guardar cambios. Volver a la ficha conserva lo que escribas.</p>';
  html+=block('Origen y responsable',render(['source','type','commercialOwnerName','commercialOwnerEmail','commercialOwnerPhone','responseStatus','region','territory','sector','organisation']));
  html+=block('Presupuesto y cálculo',render(['quoteStatus','quoteReference','quoteDate','budgetAmount','confirmedAmount','amountOrigin','operationAnnual','operationFirstYear','operationBasis','operationTariffVersion','potentialAnnual','potentialTariffVersion','potentialBasis'])+button('potential-recalculate','Recalcular potencial con tarifa actual'));
  html+=block('Cobro',render(['paymentStatus','paymentDate','invoiceReference','payer']));
- html+=block('Notas y documentos',render(['proposal','risk','relevantDate','objections','notes','meetings','demos','emails']));
+ html+=block('Notas y documentos',render(['need','proposal','risk','relevantDate','objections','notes','meetings','demos','emails']));
  const rest=all.filter(f=>!used.has(f[0]));
  if(rest.length)html+=block('Información anterior',rest.map(f=>formField(f,d)).join(''));
  html+=(d.importOriginal?button('opportunity-origin','Consultar datos originales del Excel'):'');
@@ -442,7 +446,7 @@ function showEditor(row,kind='opportunity'){
   '<p id="form-error" class="error" role="alert"></p><div class="dialog-foot">'+(d.kind==='opportunity'?button('opportunity-back','Volver a la ficha','hidden'):'')+(row&&d.kind!=='opportunity'?button('history','Ver historial','data-id="'+esc(d.id)+'"'):'')+
   (row&&['client','opportunity','license'].includes(d.kind)?button('activity','Actualizar','data-id="'+esc(d.id)+'"'):'')+
   (row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(d.kind==='opportunity'?'Guardar cambios':'Guardar')+'</button></div></form>'+(d.kind==='opportunity'?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row&&d.kind==='client'?'<details class="editor-section"><summary>Compras y licencias</summary>'+accountPurchases(d)+'</details>':'')+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(d.kind==='opportunity'?'</div>':'')+'</div>';
-  syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();
+  syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();
   if(!$('modal').open)$('modal').showModal();
   $('modal').scrollTop=0;
 }
@@ -486,8 +490,8 @@ document.addEventListener('submit',async e=>{
   }
   const submit=e.target.querySelector('[type=submit]');submit.disabled=true;
   try {
-    if(d.kind==='client')applyPotential(d);
-    if(d.kind==='opportunity'){applyPotential(d);applyOperationValue(d);validateOpportunityForecast(d);}
+    if(d.kind==='client'){applyPotential(d);applyGrowth(d);}
+    if(d.kind==='opportunity'){applyPotential(d);applyOperationValue(d);applyGrowth(d);if(d.offering==='Renovación')throw Error('Gestiona la renovación desde la licencia existente de la cuenta.');validateOpportunityForecast(d);}
     if(['client','opportunity'].includes(d.kind)){
       d.municipalityNotApplicable=form.has('municipalityNotApplicable');
       if(d.country==='España'&&!d.municipalityNotApplicable&&!d.municipalityCode)throw Error('Selecciona el municipio o marca No corresponde si la cuenta no es municipal.');
@@ -556,7 +560,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{
   if(e.target.name==='renewalAmount'&&e.target.closest('#editor'))syncConditionalRequired();
   if(e.target.closest('#editor')&&['operationUsers','budgetAmount','confirmedAmount','amount'].includes(e.target.name)){if(e.target.name==='amount')editor.operationManual=true;syncOperationValue();}
-  if(e.target.name==='potentialUsers'&&e.target.closest('#editor'))syncPotential();
+  if(e.target.closest('#editor')&&['potentialUsers','potentialCoveredUsers','operationUsers'].includes(e.target.name)){if(e.target.name==='potentialCoveredUsers')editor.coveredManual=true;syncPotential();syncGrowth();}
   if(e.target.id==='municipality-search'){municipalitySuggestions(e.target.value);const f=e.target.form;if(f?.elements.municipalityCode)f.elements.municipalityCode.value='';if($('municipality-location'))$('municipality-location').textContent='Selecciona un resultado para confirmar la ubicación.';updateMunicipalAccountName();}
 
   if(e.target.name==='entityType'&&e.target.closest('#editor'))updateMunicipalAccountName();
@@ -565,6 +569,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.name==='offering'&&$('offering-notice')){const account=el.form.elements.accountId.value;$('offering-notice').innerHTML=el.value==='Renovación'?'Gestiona esta operación desde su licencia, para no duplicar la previsión. '+(account?button('open','Abrir cuenta y licencias','data-id="'+esc(account)+'"'):'Selecciona primero la cuenta existente.'):'';}
   if(el.closest('#editor')&&['stage','closeLicenseMode','closeAccount'].includes(el.name))syncSaleClose();
   if(el.closest('#editor')&&el.name==='closeLicense'){const l=get(el.value)?.data;if(l){for(const [key,value] of [['closeStart',l.startDate],['closeEnd',l.endDate],['closeUsers',l.users],['closeDepartment',l.department]])el.form.elements[key].value=value||'';}}
   if(el.closest('#editor')&&el.name==='accountId'){
@@ -575,9 +580,9 @@ document.addEventListener('change',e=>{
       if(![...f.querySelectorAll('[data-contact]')].some(i=>i.value))$('contact-editor-list').innerHTML=(readContacts(a).length?readContacts(a):[{}]).map(contactEditorRow).join('');
       syncMunicipalityVisibility();const partner=f.elements.channelPartner;partner.disabled=f.elements.channelType.value==='Venta directa';partner.required=!partner.disabled;partner.closest('label').hidden=partner.disabled;
     }
-    if(f.elements.closeAccount){f.elements.closeAccount.value=el.value;syncSaleClose();}
+    if(f.elements.closeAccount){f.elements.closeAccount.value=el.value;syncSaleClose();}syncGrowth();
   }
-  if(el.name==='project'&&el.closest('#editor')){const area=$('sale-close');if(area)area.outerHTML=saleCloseFields({...editor.data,project:el.value,accountId:'',stage:el.closest('form').elements.stage.value});syncPotential();syncOperationValue();syncSaleClose();}
+  if(el.name==='project'&&el.closest('#editor')){const offer=el.form.elements.offering;if(offer)offer.closest('label').outerHTML=formField(['offering','Qué ofrecemos','offering'],{project:el.value});const area=$('sale-close');if(area)area.outerHTML=saleCloseFields({...editor.data,project:el.value,accountId:'',stage:el.closest('form').elements.stage.value});syncPotential();syncOperationValue();syncSaleClose();syncGrowth();}
   if(el.closest('#editor')&&['forecastBasis','stage','quoteStatus','forecastCategory'].includes(el.name))syncOperationValue();
   if(['paymentStatus','renewalPaymentStatus','payerType','licenseStatus'].includes(el.name)&&el.closest('#editor'))syncConditionalRequired();
   if(el.id==='municipality-search'){if(el.value.trim())selectMunicipality(el.value);else{for(const k of ['municipalityCode','municipality','province','autonomousCommunity'])if(el.form.elements[k])el.form.elements[k].value='';$('municipality-notice').textContent='';$('municipality-location').textContent='Sin municipio asignado';updateMunicipalAccountName();}}
@@ -655,12 +660,12 @@ document.addEventListener('click',async e=>{
   }
   if(action==='remove-contact')el.closest('.contact-edit-row').remove();
   if(action==='new-account-opportunity'&&row){showExpansion(row);const f=$('editor');f.elements.department.value=row.data.department||'';f.elements.type.value='Por cualificar';f.elements.name.value=row.data.name;document.querySelector('.dialog-head h2').textContent='Nueva oportunidad · '+row.data.name;}
-  if(action==='add-purchase'&&row){showEditor(null,'opportunity');editor.data={...editor.data,project:row.data.project,accountId:id,department:row.data.department||'',channelType:channelDetails(row.data).channelType,channelPartner:channelDetails(row.data).channelPartner,stage:'Cierre ganado',paymentStatus:'Por confirmar'};const d=editor.data;document.getElementById('editor').innerHTML=editorFields(d)+saleCloseFields(d)+'<p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar compra</button></div>';document.querySelector('.dialog-head h2').textContent='Añadir compra · '+row.data.name;syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();}
+  if(action==='add-purchase'&&row){showEditor(null,'opportunity');editor.data={...editor.data,project:row.data.project,accountId:id,department:row.data.department||'',channelType:channelDetails(row.data).channelType,channelPartner:channelDetails(row.data).channelPartner,stage:'Cierre ganado',paymentStatus:'Por confirmar'};const d=editor.data;document.getElementById('editor').innerHTML=editorFields(d)+saleCloseFields(d)+'<p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar compra</button></div>';document.querySelector('.dialog-head h2').textContent='Añadir compra · '+row.data.name;syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();}
   if(action==='municipal-name')updateMunicipalAccountName(true);
   if(action==='expansion'&&row)showExpansion(row);
   if(action==='operation-copy-potential'){const f=$('editor');if(f.elements.potentialUsers.value){f.elements.operationUsers.value=f.elements.potentialUsers.value;editor.useOperationEstimate=true;editor.operationManual=false;syncOperationValue();}}
   if(action==='operation-estimate'){editor.useOperationEstimate=true;editor.operationManual=false;syncOperationValue();}
-  if(action==='potential-recalculate')syncPotential(true);
+  if(action==='potential-recalculate'){syncPotential(true);syncGrowth();}
   if(action==='quick-open'){location.hash='quick/'+id+'/'+(row?.version??0);}
   if(action==='quick-full'&&row&&!quickState?.saving)showEditor(row);
   if(action==='new-client')showEditor(null,'client');
@@ -721,7 +726,7 @@ const clientFields=[
   ['name','Cuenta / entidad','text',true],['project','Proyecto',projects,true],['accountRole','Tipo de cuenta',accountRoles],...channelFields,
   ['clientStatus','Situación',['Actual','En pausa','Baja']],...ownerFields,...responseFields,
   ['marketSector','Sector público / privado',marketSectors],['entityType','Tipo de organismo','entity'],['department','Departamento / colectivo','department'],...locationFields,['sector','Actividad / sector específico'],['country','País','country'],['region','Región','region'],
-  ['contacts','Contactos','contacts'],...potentialFields,
+  ['contacts','Contactos','contacts'],...potentialFields,...growthFields,
   ['next','Próxima acción','textarea'],['nextDate','Fecha de seguimiento','date'],
   ['priority','Prioridad',priorities],['risk','Riesgo / datos por confirmar','textarea'],
   ['source','Fuente','textarea'],['notes','Notas de seguimiento','textarea']
@@ -1331,7 +1336,7 @@ function showExpansion(row){
  showEditor(null,'opportunity');const a=row.data;
  editor.data={...editor.data,project:a.project,accountId:a.id,name:'Ampliación · '+a.name,contacts:readContacts(a),municipalityNotApplicable:a.municipalityNotApplicable===true,type:'Ampliación',stage:'Prospección',department:'Todo el Ayuntamiento',marketSector:classification(a).marketSector,entityType:classification(a).entityType,country:a.country||'',...publicLocation(a),...channelDetails(a)};
  $('editor').innerHTML=editorFields(editor.data)+saleCloseFields(editor.data)+'<p class="sub">Se vincula a la misma cuenta. La licencia y compras anteriores conservan su alcance. Al ganar la ampliación, actualiza la licencia con motivo de cambio o añade una licencia adicional según el contrato.</p><p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar ampliación</button></div>';
- document.querySelector('.dialog-head h2').textContent='Ampliación · '+a.name;syncMunicipalityVisibility();syncPotential();syncOperationValue();syncSaleClose();
+ document.querySelector('.dialog-head h2').textContent='Ampliación · '+a.name;syncMunicipalityVisibility();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();
 }
 
 function updateMunicipalAccountName(force=false){
@@ -1422,7 +1427,7 @@ function currentOperationQuote(users){let q=editor.operationDraft||editor.data.o
 function syncOperationValue(){
  const f=$('editor'),area=$('operation-area');if(!f||editor?.data.kind!=='opportunity'||!area)return;
  area.hidden=f.elements.project.value!=='Zentynel';
- const alternative=$('non-zentynel-value');if(alternative){for(const key of ['need','forecastBasis','amount','currency']){const label=f.elements[key]?.closest('label');if(label)(area.hidden?alternative:area.querySelector('.fields')).append(label);}if(f.elements.forecastBasis)f.elements.forecastBasis.closest('label').hidden=area.hidden;}
+ const alternative=$('non-zentynel-value');if(alternative){for(const key of ['offering','forecastBasis','amount','currency']){const label=f.elements[key]?.closest('label');if(label)(area.hidden?alternative:area.querySelector('.fields')).append(label);}if(f.elements.forecastBasis)f.elements.forecastBasis.closest('label').hidden=area.hidden;}
  const users=f.elements.operationUsers,top=$('required-fields');if(users&&top){const label=users.closest('label');if(!users._optionalHome){users._optionalHome=document.createElement('span');users._optionalHome.hidden=true;label.before(users._optionalHome);}if(!area.hidden)f.elements.amount.closest('label').parentElement.insertBefore(label,f.elements.amount.closest('label'));else if(!alternative)users._optionalHome.after(label);users.required=!area.hidden&&(editor.operationOrigin||editor.data.amountOrigin)==='Estimado por usuarios';}
  if(f.elements.amount){f.elements.amount.required=true;f.elements.amount.min='0.01';}
  if(f.elements.forecastCategory){if(f.elements.stage.value==='Cierre ganado')f.elements.forecastCategory.value='Confirmada';else if(['Cierre perdido','En pausa'].includes(f.elements.stage.value))f.elements.forecastCategory.value='Fuera de previsión';else if(f.elements.forecastCategory.value==='Confirmada')f.elements.forecastCategory.value='';if(f.elements.closeDate)f.elements.closeDate.required=f.elements.forecastCategory.value!=='Fuera de previsión';}
@@ -1497,3 +1502,45 @@ document.addEventListener('submit',async e=>{
 });
 
 route();
+
+function contractedUsers(d){
+ const account=d.kind==='client'?d.id:d.accountId;if(!account)return {users:0,hasLicense:false};
+ const licenses=entries('license').map(r=>r.data).filter(l=>l.clientId===account&&!['Finalizada','Renovado','Renovada'].includes(l.licenseStatus));
+ const incomplete=licenses.some(l=>!Number.isSafeInteger(Number(l.users))||Number(l.users)<1||!l.endDate||l.endDate<today());
+ return {users:licenses.reduce((n,l)=>n+(Number.isSafeInteger(Number(l.users))&&Number(l.users)>0?Number(l.users):0),0),hasLicense:licenses.length>0,count:licenses.length,incomplete};
+}
+function growthMetrics(d){
+ if(d.project!=='Zentynel'||!value(d.potentialUsers))return {state:'empty'};
+ const total=Number(d.potentialUsers),covered=Number(d.potentialCoveredUsers),contract=contractedUsers(d);
+ if(!Number.isSafeInteger(total)||total<1||!value(d.potentialCoveredUsers)||!Number.isSafeInteger(covered)||covered<1)return {state:'pending',reason:'Revisa los usuarios totales que quedarán cubiertos tras esta venta.'};
+ const floor=Math.max(contract.users,d.kind==='opportunity'?Number(d.operationUsers)||0:0);
+ if(covered<floor)return {state:'pending',reason:'La base debe incluir los usuarios ya contratados y el alcance total cubierto tras esta venta.'};
+ if(contract.count>1)return {state:'pending',reason:'Hay varias licencias vigentes. Revisa el alcance y prepara un presupuesto de ampliación; no se suman paquetes distintos automáticamente.'};
+ if(contract.incomplete)return {state:'pending',reason:'Confirma usuarios y vigencia de las licencias, incluidas las vencidas sin resolver, antes de calcular la ampliación.'};
+ const tariff=window.zentynelPricing;if(!tariff)return {state:'pending',reason:'Tarifa no disponible.'};
+ const q=d.potentialQuote,baseline=tariff.calculate(covered);
+ if(!q||q.version!==tariff.tariff.version||q.annual==null||baseline.annual==null)return {state:'pending',reason:'Recalcula con la misma tarifa o solicita presupuesto si está fuera de tramo.'};
+ return {state:'calculated',users:Math.max(0,total-covered),annual:Math.max(0,Math.round((q.annual-baseline.annual)*100)/100),covered,version:q.version};
+}
+function syncGrowth(){
+ const f=$('editor');if(!f?.elements.potentialCoveredUsers)return;
+ const field=f.elements.potentialCoveredUsers,contract=contractedUsers({...editor.data,accountId:f.elements.accountId?.value||editor.data.accountId});
+ if(!editor.coveredManual&&!value(editor.data.potentialCoveredUsers)&&!contract.hasLicense)field.value=f.elements.operationUsers?.value||'';
+ const d={...editor.data,project:f.elements.project.value,potentialUsers:f.elements.potentialUsers.value,potentialCoveredUsers:field.value,operationUsers:f.elements.operationUsers?.value||'',potentialQuote:editor.potentialDraft||editor.data.potentialQuote,accountId:f.elements.accountId?.value||editor.data.accountId};
+ const g=growthMetrics(d);f.elements.growthUsers.value=g.state==='calculated'?g.users:'';f.elements.growthAnnual.value=g.state==='calculated'?g.annual:'';
+ if($('growth-notice'))$('growth-notice').textContent=g.state==='calculated'?'Negocio adicional orientativo: '+money(g.annual,'EUR')+'/año · '+g.users+' usuarios adicionales. Fuera de previsión.':g.reason||'';
+}
+function applyGrowth(d){
+ if(d.project!=='Zentynel'){for(const key of [...growthFields.map(f=>f[0]),'growthState','growthTariffVersion']){if(Object.hasOwn(editor.data,key))d[key]=editor.data[key];else delete d[key];}return;}
+ const g=growthMetrics(d);d.growthState=g.state;d.growthUsers=g.state==='calculated'?String(g.users):'';d.growthAnnual=g.state==='calculated'?String(g.annual):'';d.growthTariffVersion=g.state==='calculated'?g.version:'';
+}
+function growthCell(d){
+ if(d.kind==='license')return '—';const g=growthMetrics(d);
+ return g.state==='calculated'?'<span class="potential-amount">'+esc(money(g.annual,'EUR'))+'</span><small class="amount-origin">+'+esc(g.users)+' usuarios · fuera de previsión</small>':g.state==='empty'?'—':'<span class="sub">Por revisar</span>';
+}
+function growthForecast(all){
+ const choices=new Map();const data=[...entries('client').map(r=>r.data).filter(d=>(!fProject||d.project===fProject)&&(!fChannel||channelDetails(d).channelType===fChannel)&&(!fPartner||channelDetails(d).channelPartner===fPartner)),...all.filter(d=>d.kind==='opportunity'&&!['Cierre perdido','En pausa'].includes(d.stage))];
+ for(const d of data){if(d.project!=='Zentynel'||!value(d.potentialUsers))continue;const key=d.project+'|'+(d.kind==='client'?d.id:d.accountId||d.id),old=choices.get(key);if(!old||d.kind==='client'||old.kind!=='client'&&Number(d.potentialUsers)>Number(old.potentialUsers))choices.set(key,d);}
+ const values=[...choices.values()].map(growthMetrics),ready=values.filter(g=>g.state==='calculated'),total=ready.reduce((n,g)=>n+g.annual,0),users=ready.reduce((n,g)=>n+g.users,0);
+ return '<section class="card growth-summary"><h3>Potencial de ampliación · fuera de previsión</h3><strong>'+esc(ready.length?money(total,'EUR')+'/año':'—')+'</strong><p>'+esc(users)+' usuarios adicionales · '+esc(values.length-ready.length)+' cuentas pendientes de revisar.</p><p class="sub">Negocio por desarrollar, sin fecha de trimestre. No se suma a los escenarios. Comparación anual de paquetes de la misma licencia, sin repetir onboarding. Las cuentas vinculadas se cuentan una sola vez.</p></section>';
+}
