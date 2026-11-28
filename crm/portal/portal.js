@@ -7,9 +7,17 @@
  const kinds={opportunity:'Oportunidad',client:'Cliente',license:'Licencia'};
  const dateNow=new Date(),localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(dateNow);
  let selectedQuarter=localToday.slice(0,4)+'-T'+Math.ceil(Number(localToday.slice(5,7))/3),selectedCurrency='EUR';
- let context=null,admin=null,projectAdmin=null,dashboards=[],forecasts=[],potentials=[],forecastError='',records=[],filter='',busy=false,generation=0;
+ let context=null,admin=null,projectAdmin=null,dashboards=[],forecasts=[],potentials=[],forecastError='',records=[],filter=new URLSearchParams(location.search).get('project')==='zentynel'?'zentynel':'',busy=false,generation=0;
  const expanded=new Set();
  const rpc=(name,args={})=>crmConnection.request('rpc/'+name,{method:'POST',body:JSON.stringify(args)});
+ const originalBrands=[...document.querySelectorAll('.brand')].map(el=>({el,html:el.innerHTML}));
+ function applyReportBrand(zentynel){
+  document.body.dataset.reportBrand=zentynel?'zentynel':'kairutech';
+  for(const {el,html} of originalBrands)el.innerHTML=zentynel?'<div class="zentynel-wordmark"><img src="./assets/zentynel-logo.png" width="1184" height="150" alt="Zentynel"><small>Informe comercial privado</small></div>':html;
+  document.title=zentynel?'Zentynel · Informe comercial':'KairuTech · Portal privado';
+  const intro=document.querySelector('#login-form>p');if(intro)intro.textContent=zentynel?'Acceso privado de Zentynel.':'Accede a la información compartida.';
+ }
+ applyReportBrand(filter==='zentynel');
  function display(key,value){
   if(value==null||value==='')return 'Sin completar';
   if(['amount','renewalAmount'].includes(key))return new Intl.NumberFormat('es-ES',{maximumFractionDigits:2}).format(Number(value));
@@ -57,7 +65,7 @@
  function potentialPanel(panel,preview=false){
   if(panel.project!=='zentynel')return '';
   const p=potentials.find(v=>v.project===panel.project),priced=Number(p?.growthPriced||0),pending=Number(p?.growthPending||0);
-  return '<section class="portal-growth" aria-label="Potencial de ampliación"><div class="source-heading"><h3>Crecimiento futuro</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Ampliación potencial','Importe anual adicional estimado por paquetes, sin repetir onboarding. Fuera de los escenarios.')+'</div><div class="portal-finance"><article class="finance-card growth-primary"><span>Ampliación potencial · EUR/año</span><strong>'+esc(priced?money(p.growthAnnual,'EUR'):'—')+'</strong></article><article class="finance-card"><span>Usuarios adicionales</span><strong>'+esc(priced?p.growthUsers:'—')+'</strong></article></div>'+(pending?'<p class="report-alert">'+esc(pending)+' cuentas por revisar</p>':'')+'</section>';
+  return '<section class="portal-growth" aria-label="Potencial de ampliación"><div class="source-heading"><h3>Ampliación por nuevos usuarios</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Ampliación de usuarios','Nuevos usuarios de Zentynel. No incluye otros productos ni servicios. Estimación anual sin onboarding, fuera de los escenarios.')+'</div><div class="portal-finance"><article class="finance-card growth-primary"><span>Licencias adicionales · EUR/año</span><strong>'+esc(priced?money(p.growthAnnual,'EUR'):'—')+'</strong></article><article class="finance-card"><span>Usuarios adicionales</span><strong>'+esc(priced?p.growthUsers:'—')+'</strong></article></div>'+(pending?'<p class="report-alert">'+esc(pending)+' cuentas por revisar</p>':'')+'</section>';
  }
  function dashboard(panel,financial=panel.financial,preview=false){
   const key=panel.project+(preview?'-preview':'');
@@ -71,11 +79,12 @@
  function renderClient(){
   const visible=records.filter(r=>!filter||r.project===filter),panels=dashboards.filter(p=>!filter||p.project===filter);
   const available=[...new Set([...dashboards.map(p=>p.project),...records.map(r=>r.project)])];
+  applyReportBrand((panels.length>0||visible.length>0)&&[...panels,...visible].every(p=>p.project==='zentynel')||filter==='zentynel');
   const financial=panels.some(p=>p.financial);
   const currencies=[...new Set(panels.filter(p=>p.financial).flatMap(p=>[...(p.amounts||[]).map(a=>a.currency),...(forecasts.find(f=>f.project===p.project)?.currencies||[]).map(a=>a.currency)]))].filter(c=>/^[A-Z]{3}$/.test(c));
   if(currencies.length&&!currencies.includes(selectedCurrency))selectedCurrency=currencies.includes('EUR')?'EUR':currencies[0];
   const choices=currencies.length?currencies:['EUR'];
-  $('page').innerHTML='<div class="portal-toolbar"><div><h1>Resumen comercial</h1><p>Información compartida · solo lectura</p></div><div class="portal-selectors"><label>Proyecto<select id="portal-project"><option value="">Todos</option>'+available.map(p=>'<option value="'+esc(p)+'"'+(p===filter?' selected':'')+'>'+esc(projects[p]||p)+'</option>').join('')+'</select></label>'+(financial?'<label>Trimestre<select id="portal-quarter">'+quarterOptions()+'</select></label><label>Moneda<select id="portal-currency">'+choices.map(c=>'<option value="'+esc(c)+'"'+(c===selectedCurrency?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>':'')+'</div></div><p id="portal-status" role="status"></p>'+panels.map(p=>dashboard(p)).join('')+(visible.length?'<details class="portal-fold"><summary>Fichas compartidas individualmente ('+visible.length+')</summary><div class="portal-records">'+visible.map(card).join('')+'</div></details>':'')+(!panels.length&&!visible.length?'<div class="card"><h2>Todavía no tienes proyectos compartidos</h2><p>Cuando KairuTech te dé acceso, aparecerán aquí.</p></div>':'')+'<p class="portal-footer">'+(financial?'Sin IVA · Escenarios acumulados · Potencial fuera de previsión · ':'')+'Monedas sin conversión</p>';
+  $('page').innerHTML='<div class="portal-toolbar"><div><h1>Resumen comercial</h1><p>Información compartida · solo lectura</p></div><div class="portal-selectors"><label>Proyecto<select id="portal-project"><option value="">Todos</option>'+available.map(p=>'<option value="'+esc(p)+'"'+(p===filter?' selected':'')+'>'+esc(projects[p]||p)+'</option>').join('')+'</select></label>'+(financial?'<label>Trimestre<select id="portal-quarter">'+quarterOptions()+'</select></label><label>Moneda<select id="portal-currency">'+choices.map(c=>'<option value="'+esc(c)+'"'+(c===selectedCurrency?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>':'')+'</div></div><p id="portal-status" role="status"></p>'+panels.map(p=>dashboard(p)).join('')+(visible.length?'<details class="portal-fold"><summary>Fichas compartidas individualmente ('+visible.length+')</summary><div class="portal-records">'+visible.map(card).join('')+'</div></details>':'')+(!panels.length&&!visible.length?'<div class="card"><h2>Todavía no tienes proyectos compartidos</h2><p>La información aparecerá cuando tengas acceso.</p></div>':'')+'<p class="portal-footer">'+(financial?'Sin IVA · Escenarios acumulados · Potencial fuera de previsión · ':'')+'Monedas sin conversión</p>';
  }
  function projectAccessForm(){
   return '<div class="card"><h2>Compartir el resumen de un proyecto</h2><p>Autoriza a varias personas de una vez. Verán los contadores y el resumen de todas las fichas actuales y futuras de ese proyecto. No recibirán las fichas, contactos ni notas internas.</p><form id="project-access-form"><div class="fields"><label class="wide">Emails del equipo<textarea name="emails" required placeholder="persona1@empresa.com&#10;persona2@empresa.com"></textarea><small>Un email por línea, separados por coma o punto y coma. Las cuentas deben existir en Supabase Authentication.</small></label><label>Proyecto<select name="project" id="summary-project" required>'+projectAdmin.projects.map(p=>'<option value="'+esc(p.id)+'"'+(p.id==='zentynel'?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label></div><div class="share-fields"><label><input type="checkbox" name="financial" id="summary-financial">Incluir importes agregados</label></div><h3>Vista previa del resumen compartido</h3><div id="project-preview"></div><p id="project-access-error" class="error" role="alert"></p><button class="primary" type="submit">Compartir resumen con el equipo</button></form></div><section class="card"><h2>Personas con acceso al resumen</h2><div class="scroll"><table><thead><tr><th>Email</th><th>Proyecto</th><th>Importes</th><th>Estado</th><th>Acción</th></tr></thead><tbody>'+projectAdmin.access.map((a,i)=>'<tr><td>'+esc(a.email)+'</td><td>'+esc(projects[a.project]||a.project)+'</td><td>'+esc(a.financial?'Incluidos':'Ocultos')+'</td><td>'+esc(a.enabled?'Activo':'Retirado')+'</td><td><button type="button" data-edit-project="'+i+'">Modificar</button> '+(a.enabled?'<button type="button" data-revoke-project="'+i+'">Retirar</button>':'')+'</td></tr>').join('')+'</tbody></table></div><details class="editor-section"><summary>Historial de permisos del resumen</summary><ul>'+projectAdmin.history.map(h=>'<li>'+esc(new Date(h.changedAt).toLocaleString('es-ES')+' · '+h.email+' · '+(projects[h.project]||h.project)+' · '+(h.enabled?'Activo':'Retirado')+' · Importes '+(h.financial?'incluidos':'ocultos'))+'</li>').join('')+'</ul></details></section>';
@@ -124,7 +133,7 @@
   }finally{busy=false;if(ticket===generation&&requestedQuarter!==selectedQuarter&&crmConnection.isSignedIn())load();}
  }
  addEventListener('crm-ready',()=>load(true));
- addEventListener('crm-locked',()=>{generation++;records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';});
+ addEventListener('crm-locked',()=>{generation++;records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
  $('portal-refresh').addEventListener('click',()=>load(true));
  $('portal-logout').addEventListener('click',()=>crmConnection.logout());
  document.addEventListener('change',e=>{
