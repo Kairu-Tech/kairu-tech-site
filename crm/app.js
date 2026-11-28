@@ -60,7 +60,7 @@ const value=x=>x!==''&&x!=null;
 const active=d=>!['Cierre ganado','Cierre perdido','En pausa'].includes(d.stage);
 const hasAction=d=>!['Cierre perdido','En pausa'].includes(d.stage)&&d.next;
 const filterFields=[['project','Proyecto'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['municipality','Municipio'],['province','Provincia'],['sector','Actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
-const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['reviews','◷','Revisión semanal']];
+const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['reviews','◷','Revisión semanal'],['trash','▤','Papelera']];
 const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
   Flowity:[['','Todas'],['dip','Diputaciones'],['road','Carreteras']]
@@ -91,6 +91,7 @@ let clientTab='clients',customerRole='',customerMarket='',customerEntity='',cust
 let pipelineBucket='open';
 let quickState=null,quickLinkVersion=null;
 const pipelineMatches=(d,bucket=pipelineBucket)=>bucket==='all'||(bucket==='closed'?['Cierre ganado','Cierre perdido'].includes(d.stage):bucket==='paused'?d.stage==='En pausa':active(d));
+let trashBatches=[],trashError='',trashBusy=false,trashGeneration=0;
 let rows=[],error='',view='home',project='',subset='',filters={},query='',layout='list',fQuarter=quarterFor(today()),fProject='',fChannel='',fPartner='',editor=null,toastTimer;
 const entries=kind=>rows.filter(x=>x.data.kind===kind);
 const opportunities=()=>[
@@ -150,7 +151,7 @@ async function api(path, options) {
 async function load() {
   try {rows=await api('');error='';}
   catch(e){error=e.message;}
-  render();
+  if(view==='trash')await loadTrash();else render();
 }
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function route(){
@@ -158,13 +159,13 @@ function route(){
   if(next==='quick'){quickLinkVersion=/^\d+$/.test(v||'')?Number(v):null;quickState=null;}
   view=navItems.some(x=>x[0]===next)||['project','quick'].includes(next)?next:'home';
   project=projects.find((_,i)=>colors[i]===p)||'';
-  filters={};query='';subset='';pipelineBucket='open';render();
+  filters={};query='';subset='';pipelineBucket='open';render();if(view==='trash')loadTrash();
 }
 function jump(v,p=''){location.hash=v+(p?'/'+colors[projects.indexOf(p)]:'');}
 function render(){
   $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',view===v?'active':'')).join('')+'<a class="portal-admin-link" href="./portal/?manage=1">Accesos de clientes</a><div class="nav-label">Proyectos</div>'+projects.map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('');
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===view)?.[2]||'Seguimiento comercial');
-  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,quick:quickFollowup}[view]||home)();
+  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,quick:quickFollowup}[view]||home)();
 }
 function dashboardSection(key,title,count,content,description=''){
   const opened=expandedDashboardSections.has(key)?' open':'';
@@ -469,7 +470,7 @@ function showEditor(row,kind='opportunity',seed={}){
   (d.sourceUrl?'<p class="sub"><a target="_blank" rel="noopener" href="'+esc(d.sourceUrl)+'">Abrir archivo de origen ↗</a></p>':'')+
   '<p id="form-error" class="error" role="alert"></p><div class="dialog-foot">'+(['client','license','opportunity'].includes(d.kind)?button('opportunity-back','Volver a la ficha','hidden'):'')+(row&&!['client','license','opportunity'].includes(d.kind)?button('history','Ver historial','data-id="'+esc(d.id)+'"'):'')+
   (row&&['client','opportunity','license'].includes(d.kind)?button('activity','Actualizar','data-id="'+esc(d.id)+'"'):'')+
-  (row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(['client','license','opportunity'].includes(d.kind)?'Guardar cambios':'Guardar')+'</button></div></form>'+(['client','license','opportunity'].includes(d.kind)?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(['client','license','opportunity'].includes(d.kind)?'</div>':'')+'</div>';
+  (row&&['client','license','opportunity'].includes(d.kind)?button('trash-record','Papelera','data-id="'+esc(d.id)+'"','danger-text'):'')+(row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(['client','license','opportunity'].includes(d.kind)?'Guardar cambios':'Guardar')+'</button></div></form>'+(['client','license','opportunity'].includes(d.kind)?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(['client','license','opportunity'].includes(d.kind)?'</div>':'')+'</div>';
   const initial=$('editor').querySelector('.initial-license');if(initial&&$('opportunity-main'))$('opportunity-main').append(initial);
   syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();
   if(!$('modal').open)$('modal').showModal();
@@ -675,6 +676,9 @@ document.addEventListener('click',async e=>{
   if(action==='pipeline-bucket'&&['open','closed','paused','all'].includes(key)){pipelineBucket=key;delete filters.stage;render();}
   if(action==='clear'){filters={};query='';render();}
   if(action==='reload')await load();
+  if(action==='trash-reload')await loadTrash();
+  if(action==='trash-record'&&row)await trashRecord(row,el);
+  if(action==='trash-restore'){el.disabled=true;try{await crmConnection.request('rpc/crm_trash_restore',{method:'POST',body:JSON.stringify({p_batch:el.dataset.batch})});await load();toast('Restaurado con sus vínculos');}catch(error){el.disabled=false;toast(error.message);}}
   if(action==='logout')await crmConnection.logout();
   if(action==='export')exportRecords();
   if(action==='new')showEditor(null);
@@ -728,6 +732,7 @@ document.addEventListener('click',async e=>{
 addEventListener('hashchange',route);
 addEventListener('crm-ready',()=>load());
 addEventListener('crm-locked',()=>{
+  trashGeneration++;trashBatches=[];trashError='';trashBusy=false;
   rows=[];editor=null;operation=null;quickState=null;error='';
   $('page').textContent='Inicia sesión para consultar el CRM.';
   $('modal-content').textContent='';
@@ -1602,4 +1607,27 @@ function syncLicenseAccount(){
  let open=$('license-account-open');if(a&&!open){document.querySelector('.record-tools')?.insertAdjacentHTML('afterbegin',button('open','Abrir cuenta','id="license-account-open" data-id="'+esc(id)+'"'));open=$('license-account-open');}if(open){open.hidden=!a;open.dataset.id=id;}
  if($('license-owner-summary'))$('license-owner-summary').value=commercialOwner({...editor.data,clientId:id}).commercialOwnerName||'De la cuenta';
  const toggle=f.querySelector('[data-action="license-contact"]');if(toggle)toggle.setAttribute('aria-expanded','false');
+}
+
+async function loadTrash(){
+ if(trashBusy)return;const ticket=trashGeneration;trashBusy=true;
+ try{const data=await crmConnection.request('rpc/crm_trash_list',{method:'POST',body:'{}'});if(ticket!==trashGeneration)return;trashBatches=Array.isArray(data)?data:[];trashError='';}
+ catch(error){if(ticket!==trashGeneration)return;trashError=error.code==='PGRST202'?'Activa la consulta 23 en Supabase.':error.message;}
+ finally{if(ticket===trashGeneration){trashBusy=false;if(view==='trash')render();}}
+}
+function trash(){
+ return head('Papelera','Recuperable durante 30 días. Después se borra automáticamente.')+'<section class="card">'+button('trash-reload','Actualizar')+(trashError?'<p class="error" role="alert">'+esc(trashError)+'</p>':trashBatches.length?'<div class="scroll"><table><thead><tr><th>Ficha</th><th>Registros vinculados</th><th>Recuperable hasta</th><th></th></tr></thead><tbody>'+trashBatches.map(b=>'<tr><td>'+esc(b.name)+'<small class="amount-origin">'+esc({client:'Cuenta',license:'Licencia',opportunity:'Oportunidad'}[b.kind]||b.kind)+'</small></td><td>'+esc(b.count)+'</td><td>'+esc(dateLong.format(new Date(b.deleteAfter)))+'</td><td>'+button('trash-restore','Restaurar','data-batch="'+esc(b.batch)+'"'+(b.restorable?'':' disabled'))+'</td></tr>').join('')+'</tbody></table></div>':blank(trashBusy?'Cargando…':'Papelera vacía.'))+'</section>';
+}
+async function trashRecord(row,buttonEl){
+ if(editor?.saving||editor?.salePayload||editor?.creationPayload){toast('Termina primero el guardado pendiente.');return;}
+ buttonEl.disabled=true;
+ try{
+  const preview=await crmConnection.request('rpc/crm_trash_preview',{method:'POST',body:JSON.stringify({p_id:row.data.id})});
+  const names={client:'Cuenta',license:'Licencia',opportunity:'Oportunidad',activity:'Actividad',goal:'Objetivo',review:'Revisión'};
+  const message='Se moverá la última versión guardada a la papelera durante 30 días. Después se borrará definitivamente.\n\n'+preview.items.map(r=>(names[r.kind]||r.kind)+': '+r.name).join('\n')+'\n\nTotal: '+preview.count+' registros. ¿Continuar?';
+  if(!confirm(message))return;
+  await crmConnection.request('rpc/crm_trash_move',{method:'POST',body:JSON.stringify({p_id:row.data.id,p_version:row.version,p_related_ids:preview.items.map(r=>r.id)})});
+  $('modal').close();await load();toast('Enviado a la papelera · 30 días para restaurar');
+ }catch(error){toast(error.code==='PGRST202'?'Activa primero la consulta 23 en Supabase.':error.message);}
+ finally{if(buttonEl.isConnected)buttonEl.disabled=false;}
 }
