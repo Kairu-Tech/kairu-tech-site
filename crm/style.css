@@ -375,3 +375,25 @@ body[data-portal] .portal-dashboard{margin:0 0 18px}
 
 #modal #sale-close[hidden]{display:none!important}
 #modal #sale-close>p{margin:12px 16px}
+
+/* Ficha de oportunidad: cuatro bloques y una sola vista secundaria. */
+#modal [hidden]{display:none!important}
+#modal:has(#opportunity-main){width:min(1120px,calc(100vw - 24px))}
+#modal .record-tools{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+#modal .record-tools button{min-height:44px;color:#2563eb;border-color:#8fb5ff}
+#opportunity-main .editor-primary{margin-bottom:12px}
+#opportunity-main .editor-primary>.fields,#opportunity-main #operation-area>.fields,#opportunity-main #potential-area>.fields{padding:12px 16px;gap:12px}
+#opportunity-main #identity-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+#opportunity-main #identity-fields>label:has([name="name"]){grid-column:1/-1}
+#opportunity-main .contact-edit-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 0 10px}
+#opportunity-main .contacts-editor{margin:0}
+#opportunity-main #operation-area>.fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+#opportunity-main #potential-area{background:#f0f6ff;border-top:1px solid #c9dbfa;border-radius:0 0 12px 12px}
+#opportunity-main #potential-area h4{margin:0;padding:12px 16px 0;color:#183b70;font-size:1rem}
+#opportunity-main #potential-area>p,#opportunity-main #operation-area>p{margin:0;padding:0 16px 12px;font-size:.875rem}
+#opportunity-main #operation-area>button{margin:0 16px 12px}
+#opportunity-main #non-zentynel-value:not(:empty){padding:12px 16px}
+#opportunity-more .change-reason{display:grid;gap:6px;margin:16px 0}
+#modal .dialog-foot [data-action="opportunity-back"]{margin-right:auto}
+@media(max-width:760px){#opportunity-main #identity-fields,#opportunity-main #operation-area>.fields,#opportunity-main .contact-edit-row{grid-template-columns:repeat(2,minmax(0,1fr))}#modal .record-tools{margin-left:0}#modal .dialog-head:has(.record-tools){flex-wrap:wrap}}
+@media(max-width:520px){#opportunity-main #identity-fields,#opportunity-main #operation-area>.fields,#opportunity-main .contact-edit-row{grid-template-columns:minmax(0,1fr)}}
