@@ -436,3 +436,5 @@ body[data-report-brand="zentynel"] .finance-primary .report-info{color:#acff45}
 .license-period-dates{min-width:190px;font-variant-numeric:tabular-nums}.account-period-table td{vertical-align:top}
 
 .account-period-table .tag{white-space:normal;max-width:210px;line-height:1.4}
+
+.account-period-table .period-number{text-align:center;font-weight:700;font-variant-numeric:tabular-nums}

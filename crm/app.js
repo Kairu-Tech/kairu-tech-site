@@ -314,7 +314,7 @@ function licenseEditorFields(d,all){
  html+=recordBlock('Renovación',render(['licenseStatus','quoteStatus','renewalAmount','renewalForecastCategory','renewalCloseDate']));
  html+=recordBlock('Próxima acción',render(['next','nextDate'])+'<label>Responsable<input id="license-owner-summary" readonly value="'+esc(commercialOwner(d).commercialOwnerName||'De la cuenta')+'"></label><div class="wide license-quick-links">'+button('license-contact','Ver contacto de la cuenta','aria-expanded="false" aria-controls="license-classification"')+' '+button('opportunity-more','Cambiar responsable')+'</div><div class="wide">'+licenseClassification(d)+'</div>');
  html+='</div></div><div id="opportunity-more" hidden><p class="sub">Guardar cambios guarda toda la ficha.</p>';
- html+=recordBlock('Cuenta y condiciones',render(['project','clientId','name','startDate','currency','renewalNotice','renewalTerms','payerType','payerName','priority','responseStatus','quoteReference','quoteDate']));
+ html+=recordBlock('Cuenta y condiciones',render(['licenseProduct','project','clientId','name','startDate','currency','renewalNotice','renewalTerms','payerType','payerName','priority','responseStatus','quoteReference','quoteDate']));
  html+=recordBlock('Responsable distinto',ownerRender(['commercialOwnerFirstName','commercialOwnerLastName','commercialOwnerRole','commercialOwnerEmail','commercialOwnerPhone']));
  html+=recordBlock('Cobros',render(['saleDate','paymentStatus','paymentDate','invoiceReference','payer','renewalPaymentStatus','renewalPaymentDate','renewalInvoiceReference','renewalPayer']));
  html+=recordBlock('Notas y datos anteriores',all.filter(f=>!used.has(f[0])).map(f=>f[0]==='commercialOwnerName'?'<input type="hidden" name="commercialOwnerName" value="'+esc(d.commercialOwnerName||'')+'">':formField(f,d)).join(''));
@@ -767,7 +767,7 @@ const clientFields=[
 ];
 const licenseFields=[
   ['name','Licencia / contrato','text',true],['project','Proyecto',projects,true],
-  ['clientId','Cuenta titular de la licencia','client',true],['department','Departamento / colectivo contratado','department'],
+  ['clientId','Cuenta titular de la licencia','client',true],['licenseProduct','Tipo de licencia',['Licencia','Licencia inicial','Renovación de licencia','Licencia piloto']],['department','Departamento / colectivo contratado','department'],
   ['licenseStatus','Estado de renovación',['Por renovar','Renovado','Finalizada'],true],
   ['priority','Prioridad',priorities],
   ['startDate','Fecha de inicio','date'],['endDate','Fecha de vencimiento','date'],
@@ -1311,21 +1311,33 @@ function accountPeriodNumbers(licenses){
  for(const group of groups.values())group.sort((a,b)=>(a.startDate||a.endDate||'9999-99-99').localeCompare(b.startDate||b.endDate||'9999-99-99')||a.id.localeCompare(b.id)).forEach((d,i)=>numbers.set(d.id,i+1));
  return numbers;
 }
+function accountProductLabel(d,account){
+ if(d.kind==='opportunity'){
+  const type=d.offering||{Ampliación:'Ampliación de usuarios',Renovación:'Renovación de licencia',Piloto:'Piloto'}[d.type];
+  return type?type+(d.name&&d.name!==type&&d.name!==d.type&&!d.name.includes(account.name)?' · '+d.name:''):d.name;
+ }
+ if(d.previousLicenseId)return 'Renovación de licencia';
+ if(['Licencia','Licencia inicial','Renovación de licencia','Licencia piloto'].includes(d.licenseProduct))return d.licenseProduct;
+ const source=get(d.sourceOpportunityId)?.data;
+ if(account.initialLicenseId===d.id||source?.offering==='Licencia inicial')return 'Licencia inicial';
+ if(source?.offering==='Piloto')return 'Licencia piloto';
+ return 'Licencia';
+}
 function accountCommercialTable(account){
  const licenses=entries('license').map(r=>r.data).filter(d=>d.clientId===account.id);
  const periodNumbers=accountPeriodNumbers(licenses);
  const representedSales=new Set(licenses.map(d=>d.sourceOpportunityId).filter(Boolean));
  const items=[...licenses.map(d=>({d,date:d.startDate||d.endDate||''})),...entries('opportunity').map(r=>r.data).filter(d=>d.accountId===account.id&&!representedSales.has(d.id)).map(d=>({d,date:d.closeDate||''}))].sort((a,b)=>b.date.localeCompare(a.date)||a.d.name.localeCompare(b.d.name,'es'));
  if(!items.length)return blank('Sin licencias ni operaciones.');
- return '<div class="scroll"><table class="account-period-table"><thead><tr><th>Ficha</th><th>Departamento</th><th>Periodo / cierre</th><th>Importe sin IVA</th><th>Renovación / estado</th><th>Cobro</th></tr></thead><tbody>'+items.map(({d})=>{
-  if(d.kind==='opportunity')return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,d.name)+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(accountPeriodDate(d.closeDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(d.stage||'Prospección')+'</td><td>'+esc(d.stage==='Cierre ganado'?d.paymentStatus||'Por confirmar':'—')+'</td></tr>';
+ return '<div class="scroll"><table class="account-period-table"><thead><tr><th>Producto / operación</th><th>Departamento</th><th>Periodo</th><th>Fechas / cierre</th><th>Importe sin IVA</th><th>Renovación / estado</th><th>Cobro</th></tr></thead><tbody>'+items.map(({d})=>{
+  if(d.kind==='opportunity')return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,accountProductLabel(d,account))+'</td><td>'+esc(d.department||'—')+'</td><td>—</td><td>'+esc(accountPeriodDate(d.closeDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(d.stage||'Prospección')+'</td><td>'+esc(d.stage==='Cierre ganado'?d.paymentStatus||'Por confirmar':'—')+'</td></tr>';
   const renewal=renewalStatus(d),source=d.previousLicenseId?get(d.previousLicenseId)?.data:get(d.sourceOpportunityId)?.data;
   const payment=source?(d.previousLicenseId?source.renewalPaymentStatus:source.paymentStatus):d.paymentStatus;
   const timing=d.licenseStatus==='Finalizada'?'Finalizada':d.endDate&&d.endDate<today()?'Vencida':d.startDate&&d.startDate>today()?'Próximo periodo':d.startDate&&d.endDate?'En vigor':'Fechas por revisar';
-  const pending=renewal==='Por renovar',periodLabel='Periodo '+periodNumbers.get(d.id);
+  const pending=renewal==='Por renovar';
   const phase=timing==='Finalizada'?'Anterior':timing==='En vigor'?'Actual':timing==='Próximo periodo'?'Próximo':timing==='Vencida'?'Vencido':'Datos pendientes';
   const renewalLabel=pending?(timing==='Vencida'?'Renovación pendiente':'Próxima renovación pendiente'):renewal==='Finalizada'?'Cerrado':renewal;
-  return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,periodLabel)+'<small class="amount-origin">'+esc(phase)+'</small></td><td>'+esc(d.department||'—')+'</td><td class="license-period-dates">'+esc(accountPeriodDate(d.startDate))+' — '+esc(accountPeriodDate(d.endDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(renewalLabel,pending?'warm':'neutral')+(pending&&value(d.renewalAmount)?'<small class="amount-origin">'+esc(money(Number(d.renewalAmount),d.currency))+'</small>':'')+(pending&&d.renewalCloseDate?'<small class="amount-origin">Cierre: '+esc(accountPeriodDate(d.renewalCloseDate))+'</small>':'')+'</td><td>'+esc(payment||'Por confirmar')+'</td></tr>';
+  return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,accountProductLabel(d,account))+'<small class="amount-origin">'+esc(phase)+'</small></td><td>'+esc(d.department||'—')+'</td><td class="period-number">'+esc(periodNumbers.get(d.id))+'</td><td class="license-period-dates">'+esc(accountPeriodDate(d.startDate))+' — '+esc(accountPeriodDate(d.endDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(renewalLabel,pending?'warm':'neutral')+(pending&&value(d.renewalAmount)?'<small class="amount-origin">'+esc(money(Number(d.renewalAmount),d.currency))+'</small>':'')+(pending&&d.renewalCloseDate?'<small class="amount-origin">Cierre: '+esc(accountPeriodDate(d.renewalCloseDate))+'</small>':'')+'</td><td>'+esc(payment||'Por confirmar')+'</td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function accountPurchases(d,compact=false){
