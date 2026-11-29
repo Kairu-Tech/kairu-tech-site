@@ -1305,8 +1305,15 @@ function purchaseTable(list){
  return list.length?'<div class="scroll"><table><thead><tr><th>Compra / concepto</th><th>Cuenta</th><th>Departamento</th><th>Venta / cierre previsto</th><th>Importe sin IVA</th><th>Estado comercial</th><th>Cobro</th><th>Fecha de cobro</th><th>Factura / pagador</th></tr></thead><tbody>'+list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(d=>'<tr><td>'+openBtn({id:d.id},d.name)+'</td><td>'+esc(get(d.account)?.data.name||'Sin vincular')+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(d.date||'Por confirmar')+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Por confirmar')+'</td><td>'+tag(d.status)+'</td><td>'+esc(d.status==='Confirmado'?d.payment:'—')+'</td><td>'+esc(d.status==='Confirmado'&&d.payment==='Pagado'?d.paidDate||'Por confirmar':'—')+'</td><td>'+esc([d.invoice,d.payer].filter(Boolean).join(' · ')||'—')+'</td></tr>').join('')+'</tbody></table></div>':blank('Todavía no hay operaciones en esta selección.');
 }
 function accountPeriodDate(v){return v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4):'Por confirmar';}
+function accountPeriodNumbers(licenses){
+ const groups=new Map(),numbers=new Map();
+ for(const d of licenses){const key=d.project+'|'+String(d.department||'').trim().toLocaleLowerCase('es');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(d);}
+ for(const group of groups.values())group.sort((a,b)=>(a.startDate||a.endDate||'9999-99-99').localeCompare(b.startDate||b.endDate||'9999-99-99')||a.id.localeCompare(b.id)).forEach((d,i)=>numbers.set(d.id,i+1));
+ return numbers;
+}
 function accountCommercialTable(account){
  const licenses=entries('license').map(r=>r.data).filter(d=>d.clientId===account.id);
+ const periodNumbers=accountPeriodNumbers(licenses);
  const representedSales=new Set(licenses.map(d=>d.sourceOpportunityId).filter(Boolean));
  const items=[...licenses.map(d=>({d,date:d.startDate||d.endDate||''})),...entries('opportunity').map(r=>r.data).filter(d=>d.accountId===account.id&&!representedSales.has(d.id)).map(d=>({d,date:d.closeDate||''}))].sort((a,b)=>b.date.localeCompare(a.date)||a.d.name.localeCompare(b.d.name,'es'));
  if(!items.length)return blank('Sin licencias ni operaciones.');
@@ -1315,8 +1322,10 @@ function accountCommercialTable(account){
   const renewal=renewalStatus(d),source=d.previousLicenseId?get(d.previousLicenseId)?.data:get(d.sourceOpportunityId)?.data;
   const payment=source?(d.previousLicenseId?source.renewalPaymentStatus:source.paymentStatus):d.paymentStatus;
   const timing=d.licenseStatus==='Finalizada'?'Finalizada':d.endDate&&d.endDate<today()?'Vencida':d.startDate&&d.startDate>today()?'Próximo periodo':d.startDate&&d.endDate?'En vigor':'Fechas por revisar';
-  const pending=renewal==='Por renovar';
-  return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,d.name)+'<small class="amount-origin">Licencia · '+esc(timing)+'</small></td><td>'+esc(d.department||'—')+'</td><td class="license-period-dates">'+esc(accountPeriodDate(d.startDate))+' — '+esc(accountPeriodDate(d.endDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(renewal,pending?'warm':'neutral')+(pending&&value(d.renewalAmount)?'<small class="amount-origin">'+esc(money(Number(d.renewalAmount),d.currency))+'</small>':'')+(pending&&d.renewalCloseDate?'<small class="amount-origin">Cierre: '+esc(accountPeriodDate(d.renewalCloseDate))+'</small>':'')+'</td><td>'+esc(payment||'Por confirmar')+'</td></tr>';
+  const pending=renewal==='Por renovar',periodLabel='Periodo '+periodNumbers.get(d.id);
+  const phase=timing==='Finalizada'?'Anterior':timing==='En vigor'?'Actual':timing==='Próximo periodo'?'Próximo':timing==='Vencida'?'Vencido':'Datos pendientes';
+  const renewalLabel=pending?(timing==='Vencida'?'Renovación pendiente':'Próxima renovación pendiente'):renewal==='Finalizada'?'Cerrado':renewal;
+  return '<tr data-commercial-id="'+esc(d.id)+'"><td>'+openBtn(d,periodLabel)+'<small class="amount-origin">'+esc(phase)+'</small></td><td>'+esc(d.department||'—')+'</td><td class="license-period-dates">'+esc(accountPeriodDate(d.startDate))+' — '+esc(accountPeriodDate(d.endDate))+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency):'Sin importe')+'</td><td>'+tag(renewalLabel,pending?'warm':'neutral')+(pending&&value(d.renewalAmount)?'<small class="amount-origin">'+esc(money(Number(d.renewalAmount),d.currency))+'</small>':'')+(pending&&d.renewalCloseDate?'<small class="amount-origin">Cierre: '+esc(accountPeriodDate(d.renewalCloseDate))+'</small>':'')+'</td><td>'+esc(payment||'Por confirmar')+'</td></tr>';
  }).join('')+'</tbody></table></div>';
 }
 function accountPurchases(d,compact=false){
