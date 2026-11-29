@@ -432,3 +432,5 @@ body[data-report-brand="zentynel"] .finance-primary .report-info{color:#acff45}
 
 .license-link-setup{padding:12px;background:#f0f6ff;border:1px solid var(--line);border-radius:8px}.license-quick-links{display:flex;gap:8px;flex-wrap:wrap}#modal #license-owner-summary{background:#f6f9ff}#potential-area [name="potentialCoveredUsers"][readonly]{background:#f0f6ff}
 #modal .dialog-foot .danger-text{color:#a32132;border-color:#e9bec4;background:#fff;margin-right:auto}
+
+.license-period-dates{min-width:190px;font-variant-numeric:tabular-nums}.account-period-table td{vertical-align:top}
