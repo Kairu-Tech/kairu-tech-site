@@ -43,7 +43,7 @@
   const id=panel.project+(preview?'-preview':'');
   const cards=[['won','Vendido','Ventas ganadas. No indica cobros.'],['base','Cierre previsto','Vendido + cierres previstos. Incluye la venta confirmada.'],['optimistic','En evaluación','Vendido + cierres previstos + operaciones en evaluación.']];
   const pending=Number(fc?.missingCount||0)+Number(fc?.undatedCount||0);
-  return '<div class="report-section-heading"><h3>Resultado del trimestre</h3><span class="portal-period">'+esc(quarterLabel(selectedQuarter))+' · '+esc(currency)+'</span></div><div class="portal-finance report-results">'+cards.map(([key,label,hint])=>'<article class="finance-card scenario '+(key==='base'?'finance-primary':'')+'"><div class="report-card-title"><span>'+label+'</span>'+reportHelp(id+'-'+key,label,hint)+'</div><strong>'+esc(numbers?money(numbers[key],currency):'—')+'</strong></article>').join('')+'</div><p class="sub">Potencial sin confirmar · fuera del forecast · importes sin IVA.</p>'+(pending?'<p class="report-alert">'+esc(pending)+' registros por revisar</p>':'')+(!fc||fc.model!=='categorical-v1'?'<p class="report-alert">Previsión pendiente</p>':'');
+  return '<div class="report-section-heading"><h3>Resultado del trimestre</h3><span class="portal-period">'+esc(quarterLabel(selectedQuarter))+' · '+esc(currency)+'</span></div><div class="portal-finance report-results">'+cards.map(([key,label,hint])=>'<article class="finance-card scenario '+(key==='base'?'finance-primary':'')+'"><div class="report-card-title"><span>'+label+'</span>'+reportHelp(id+'-'+key,label,hint)+'</div><strong>'+esc(numbers?money(numbers[key],currency):'—')+'</strong></article>').join('')+'</div>'+(pending?'<p class="report-alert">'+esc(pending)+' registros por revisar</p>':'')+(!fc||fc.model!=='categorical-v1'?'<p class="report-alert">Previsión pendiente</p>':'');
  }
  function financialDetails(panel,preview){
   const fc=forecasts.find(f=>f.project===panel.project&&f.quarter===selectedQuarter);
@@ -62,10 +62,13 @@
     ['Estimado',sources.estimated,estimateHint],['Presupuestado',sources.budgeted,'Presupuestos registrados'],['Venta confirmada',sources.confirmed,'Ventas ganadas']
    ].map(([title,amount,hint])=>'<article><span>'+esc(title)+'</span><strong>'+esc(money(amount,currency))+'</strong><small>'+esc(hint)+'</small></article>').join('')+'</div><p class="sub">Un importe por operación. En evaluación: '+esc(money(numbers.possible||0,currency))+' en el último escenario. Renovaciones incluidas: '+esc(money(numbers.renewals,currency))+'.</p></section>';
  }
+ function issueNotice(project,type,label,preview){
+  return context?.owner&&!preview?'<p><button type="button" class="report-alert" data-potential-issues="'+type+'" data-project="'+esc(project)+'">'+esc(label)+' ↗</button></p>':'<p class="report-alert">'+esc(label)+'</p>';
+ }
  function potentialPanel(panel,preview=false){
   if(panel.project!=='zentynel')return '';
   const p=potentials.find(v=>v.project===panel.project&&v.scope==='current-clients'&&v.model==='funding-model-v1'),priced=Number(p?.growthPriced||0),municipal=Number(p?.municipalCount||0),pending=Number(p?.growthPending||0)+Number(p?.municipalPending||0)+Number(p?.modelPending||0),unconfirmed=Number(p?.growthUnconfirmed||0)+Number(p?.municipalUnconfirmed||0);
-  return '<section class="portal-growth" aria-label="Potencial comercial"><div class="source-heading"><h3>Potencial de clientes actuales</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Modelos de crecimiento','Cada cuenta cuenta una vez: ampliación por diferencia de paquetes o nueva licencia municipal íntegra. Esta última no es crecimiento neto si cesa el ingreso de SATARA. Fuera del forecast.')+'</div><div class="portal-finance"><article class="finance-card"><span>Ampliar licencias actuales · EUR/año</span><strong>'+esc(priced?'+'+money(p.growthAnnual,'EUR'):'—')+'</strong><small>'+esc(priced)+' cuentas · '+esc(p?.growthUsers||0)+' usuarios adicionales</small></article><article class="finance-card growth-primary"><span>Pasar a contratación municipal · EUR/año</span><strong>'+esc(municipal?money(p.municipalAnnual,'EUR'):'—')+'</strong><small>'+esc(municipal)+' cuentas · contrato completo, no incremento neto</small></article></div><div class="funded-counters"><span><strong>'+esc(p?.sataraCount??'—')+'</strong> cuentas financiadas por SATARA</span><span><strong>'+esc(p?.sataraUnvalued??'—')+'</strong> por valorar</span></div>'+(pending?'<p class="report-alert">'+esc(pending)+' cuentas sin cálculo completo</p>':'')+(unconfirmed?'<p class="report-alert">'+esc(unconfirmed)+' licencias vencidas · base por confirmar</p>':'')+'</section>';
+  return '<section class="portal-growth" aria-label="Potencial comercial"><div class="source-heading"><h3>Potencial de clientes actuales</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Modelos de crecimiento','Cada cuenta cuenta una vez: ampliación por diferencia de paquetes o nueva licencia municipal íntegra. Esta última no es crecimiento neto si cesa el ingreso de SATARA. Fuera del forecast.')+'</div><div class="portal-finance"><article class="finance-card"><span>Ampliar licencias actuales · EUR/año</span><strong>'+esc(priced?'+'+money(p.growthAnnual,'EUR'):'—')+'</strong><small>'+esc(priced)+' cuentas · '+esc(p?.growthUsers||0)+' usuarios adicionales</small></article><article class="finance-card growth-primary"><span>Pasar a contratación municipal · EUR/año</span><strong>'+esc(municipal?money(p.municipalAnnual,'EUR'):'—')+'</strong><small>'+esc(municipal)+' cuentas · contrato completo, no incremento neto</small></article></div><div class="funded-counters"><span><strong>'+esc(p?.sataraCount??'—')+'</strong> cuentas financiadas por SATARA</span><span><strong>'+esc(p?.sataraUnvalued??'—')+'</strong> por valorar</span></div>'+(pending?issueNotice(panel.project,'pending',pending+' cuentas sin cálculo completo',preview):'')+(unconfirmed?issueNotice(panel.project,'expired',unconfirmed+' licencias vencidas · base por confirmar',preview):'')+'</section>';
  }
  function dashboard(panel,financial=panel.financial,preview=false){
   const key=panel.project+(preview?'-preview':'');
@@ -161,6 +164,16 @@
   }catch(error){$('share-error').textContent=error.message;}finally{submit.disabled=false;}
  });
  document.addEventListener('click',async e=>{
+  const issue=e.target.closest('[data-potential-issues]');
+  if(issue&&context?.owner){
+   issue.disabled=true;
+   try{
+    const items=await rpc('crm_portal_potential_issues',{p_project:issue.dataset.project,p_type:issue.dataset.potentialIssues});
+    let dialog=document.getElementById('potential-issues-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='potential-issues-dialog';dialog.className='card';document.body.append(dialog);}
+    dialog.innerHTML='<h2>'+esc(issue.dataset.potentialIssues==='pending'?'Cuentas sin cálculo completo':'Licencias vencidas')+'</h2><div class="scroll"><table><thead><tr><th>Ficha</th><th>Revisar</th><th></th></tr></thead><tbody>'+items.map(r=>'<tr><td>'+esc(r.name)+(r.account?'<small class="sub"> · '+esc(r.account)+'</small>':'')+'</td><td>'+esc(r.reason)+'</td><td><a href="../?record='+encodeURIComponent(r.id)+'">Abrir ficha ↗</a></td></tr>').join('')+'</tbody></table></div>'+(!items.length?'<p>Sin incidencias actuales. Actualiza el informe.</p>':'')+'<form method="dialog"><button>Cerrar</button></form>';dialog.showModal();
+   }catch(error){alert('No se pudo abrir el detalle. Comprueba que has ejecutado la consulta 26. '+error.message);}finally{issue.disabled=false;}return;
+  }
+
   const help=e.target.closest('[data-report-help]');if(help){const target=$(help.dataset.reportHelp);if(target){target.hidden=!target.hidden;help.setAttribute('aria-expanded',String(!target.hidden));}return;}
   const projectEdit=e.target.closest('[data-edit-project]'),projectRevoke=e.target.closest('[data-revoke-project]');
   if(projectEdit){
