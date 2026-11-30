@@ -153,6 +153,9 @@ async function load() {
   catch(e){error=e.message;}
   if(editor?.data.kind==='client'&&$('editor')&&$('modal').open){syncPotential();syncGrowth();}
   if(view==='trash')await loadTrash();else render();
+  const linkedId=new URL(location.href).searchParams.get('record');
+  if(!error&&linkedId&&!load.openedLinkedRecord){const linked=get(linkedId);load.openedLinkedRecord=true;if(linked)showEditor(linked);else toast('La ficha no está disponible o está en la papelera.');}
+
 }
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
 function route(){
