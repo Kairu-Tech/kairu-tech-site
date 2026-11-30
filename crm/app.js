@@ -539,8 +539,10 @@ document.addEventListener('submit',async e=>{
       ...(()=>{const firstName=el.querySelector('[data-contact="name"]').value.trim(),lastName=el.querySelector('[data-contact="lastName"]').value.trim();return {firstName,lastName,name:[firstName,lastName].filter(Boolean).join(' ')};})(),
       email:el.querySelector('[data-contact="email"]').value.trim(),
       phone:el.querySelector('[data-contact="phone"]').value.trim(),
-      role:el.querySelector('[data-contact="role"]').value.trim()
-    })).filter(c=>Object.values(c).some(Boolean));
+      role:el.querySelector('[data-contact="role"]').value.trim(),
+      isPrimary:el.querySelector('[data-primary-contact]')?.checked===true
+    })).filter(c=>['name','role','email','phone'].some(k=>c[k]));
+    const chosen=d.contacts.findIndex(c=>c.isPrimary);d.contacts=d.contacts.map((c,i)=>({...c,isPrimary:i===(chosen<0?0:chosen)}));
     d.contact=contactSummary(d.contacts);
   }
   const submit=e.target.querySelector('[type=submit]');submit.disabled=true;
@@ -728,7 +730,7 @@ document.addEventListener('click',async e=>{
     const list=$('contact-editor-list');
     list.insertAdjacentHTML('beforeend',contactEditorRow({}));
   }
-  if(action==='remove-contact')el.closest('.contact-edit-row').remove();
+  if(action==='remove-contact'){const list=el.closest('#contact-editor-list'),selected=el.closest('.contact-edit-row').querySelector('[data-primary-contact]')?.checked;el.closest('.contact-edit-row').remove();if(selected&&list?.querySelector('[data-primary-contact]'))list.querySelector('[data-primary-contact]').checked=true;}
   if(action==='new-account-opportunity'&&row){showExpansion(row);const f=$('editor');f.elements.department.value=row.data.department||'';f.elements.type.value='Por cualificar';f.elements.name.value=row.data.name;document.querySelector('.dialog-head h2').textContent='Nueva oportunidad · '+row.data.name;}
   if(action==='add-purchase'&&row){showEditor(null,'opportunity');editor.data={...editor.data,project:row.data.project,accountId:id,department:row.data.department||'',channelType:channelDetails(row.data).channelType,channelPartner:channelDetails(row.data).channelPartner,stage:'Cierre ganado',paymentStatus:'Por confirmar'};const d=editor.data;document.getElementById('editor').innerHTML=editorFields(d)+saleCloseFields(d)+'<p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar compra</button></div>';document.querySelector('.dialog-head h2').textContent='Añadir compra · '+row.data.name;syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();}
   if(action==='municipal-name')updateMunicipalAccountName(true);
@@ -865,7 +867,7 @@ function customerResults(){
       const status=renewalStatus(d);
       details='<td>'+esc(get(d.clientId)?.data.name||'—')+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(status,status==='Renovado'?'green':status==='Finalizada'?'neutral':'warm')+'</td><td class="nobr">'+esc(date(d.endDate))+'</td>';
     }else{
-      const contacts=readContacts(d),cell=key=>contacts.length?contacts.map(c=>'<div class="contact-line">'+esc(c[key]||'—')+'</div>').join(''):'—';
+      const contacts=readContacts(d).slice(0,1),cell=key=>contacts.length?contacts.map(c=>'<div class="contact-line">'+esc(c[key]||'—')+'</div>').join(''):'—';
       details='<td>'+esc(accountRole(d))+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(publicLocation(d).municipality||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+cell('name')+'</td><td>'+cell('email')+'</td><td>'+cell('phone')+'</td>';
     }
     return '<tr><td>'+openBtn(d,d.name)+'</td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+details+'<td>'+esc(d.next||'—')+'</td><td class="nobr">'+esc(date(d.nextDate))+'</td></tr>';
@@ -976,7 +978,7 @@ function renewalStatus(d){
 }
 
 function readContacts(d){
-  if(Array.isArray(d.contacts))return d.contacts.map(c=>({...c,name:Object.hasOwn(c,'firstName')?[c.firstName,c.lastName].filter(Boolean).join(' '):c.name||''}));
+  if(Array.isArray(d.contacts))return d.contacts.map(c=>({...c,name:Object.hasOwn(c,'firstName')?[c.firstName,c.lastName].filter(Boolean).join(' '):c.name||''})).sort((a,b)=>Number(b.isPrimary===true)-Number(a.isPrimary===true));
   const sourceRows=d.raw?.filas;
   if(Array.isArray(sourceRows)){
     const contacts=sourceRows.map(row=>{
@@ -1001,19 +1003,19 @@ function readContacts(d){
 }
 
 function contactSummary(contacts){
-  return contacts.map(c=>[c.name,c.role,c.email,c.phone].filter(Boolean).join(' · ')).join('\n');
+  return [...contacts].sort((a,b)=>Number(b.isPrimary===true)-Number(a.isPrimary===true)).map(c=>[c.name,c.role,c.email,c.phone].filter(Boolean).join(' · ')).join('\n');
 }
 
 function contactEditorRow(contact){
   const controls=[['name','Nombre','text'],['lastName','Apellidos','text'],['role','Cargo','text'],['email','Email','email'],['phone','Teléfono','tel']]
     .map(([key,label,type])=>'<label>'+label+'<input data-contact="'+key+'" type="'+type+'" value="'+esc((key==='name'?(Object.hasOwn(contact,'firstName')?contact.firstName:contact.name):contact[key])||'')+'"></label>').join('');
-  return '<div class="contact-edit-row">'+controls+
+  return '<div class="contact-edit-row"><label class="primary-contact-choice"><input type="radio" name="contactPrimary" data-primary-contact'+(contact.isPrimary?' checked':'')+'> Contacto principal</label>'+controls+
     button('remove-contact','Quitar contacto','aria-label="Quitar este contacto"','text-button')+'</div>';
 }
 
 function contactsEditor(contacts){
   return '<fieldset class="contacts-editor wide"><legend>Contactos</legend><div id="contact-editor-list">'+
-    (contacts.length?contacts:[{}]).map(contactEditorRow).join('')+'</div>'+
+    (contacts.length?contacts:[{}]).map((c,i)=>contactEditorRow({...c,isPrimary:c.isPrimary===true||(!contacts.some(p=>p.isPrimary===true)&&i===0)})).join('')+'</div>'+
     button('add-contact','＋ Añadir contacto')+'</fieldset>';
 }
 
