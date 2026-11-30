@@ -64,7 +64,7 @@ const value=x=>x!==''&&x!=null;
 const active=d=>!['Cierre ganado','Cierre perdido','En pausa'].includes(d.stage);
 const hasAction=d=>!['Cierre perdido','En pausa'].includes(d.stage)&&d.next;
 const filterFields=[['project','Proyecto'],['opportunityPurpose','Objetivo'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['collaborationStatus','Colaboración'],['municipality','Municipio'],['province','Provincia'],['sector','Actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
-const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['reviews','◷','Revisión semanal'],['trash','▤','Papelera']];
+const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['team','♙','Equipo de proyectos'],['reviews','◷','Revisión semanal'],['trash','▤','Papelera']];
 const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
   Flowity:[['','Todas'],['dip','Diputaciones'],['road','Carreteras']]
@@ -153,7 +153,7 @@ async function api(path, options) {
   return {ok:true};
 }
 async function load() {
-  try {rows=await api('');error='';}
+  try {rows=await api('');await loadTeam();error='';}
   catch(e){error=e.message;}
   if(editor?.data.kind==='client'&&$('editor')&&$('modal').open){syncPotential();syncGrowth();}
   if(view==='trash')await loadTrash();else render();
@@ -173,7 +173,7 @@ function jump(v,p=''){location.hash=v+(p?'/'+colors[projects.indexOf(p)]:'');}
 function render(){
   $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',view===v?'active':'')).join('')+'<a class="portal-admin-link" href="./portal/?manage=1">Accesos de clientes</a><div class="nav-label">Proyectos</div>'+projects.map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('');
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===view)?.[2]||'Seguimiento comercial');
-  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,quick:quickFollowup}[view]||home)();
+  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,team,quick:quickFollowup}[view]||home)();
 }
 function dashboardSection(key,title,count,content,description=''){
   const opened=expandedDashboardSections.has(key)?' open':'';
@@ -741,6 +741,8 @@ document.addEventListener('click',async e=>{
   if(!el)return;
   const {action,id,key,view:target,project:p,version}=el.dataset;
   const row=id?get(id):null;
+  if(action==='team-new')teamEditor(null,p);
+  if(action==='team-edit')teamEditor(teamRows.find(x=>x.id===id));
   if(action==='nav')jump(target);
   if(action==='project')jump('project',p);
   if(action==='subset'){subset=key;filters={};query='';render();}
@@ -1169,6 +1171,7 @@ function followupItems(){
   const projected=new Set(sales.filter(d=>d.kind==='license').map(d=>d.id));
   return [
     ...sales.filter(active),
+    ...teamRows.filter(r=>r.data.status!=='Inactivo').map(r=>({...r.data,id:r.id,name:r.name,kind:'team',project:projects.find(p=>projectIds[p]===r.project_id)})),
     ...entries('client').map(r=>r.data).filter(d=>!['Baja','En pausa'].includes(d.clientStatus)),
     ...entries('license').map(r=>r.data).filter(d=>!projected.has(d.id)&&licenseTiming(d).key!=='closed')
   ].filter(d=>d.next||d.responseStatus==='Pendiente de respuesta');
@@ -1204,6 +1207,7 @@ function todayContactsPanel(){
   const body=data.map(d=>{
     const client=d.kind==='license'?get(d.clientId)?.data:d;
     const person=readContacts(client||{}).find(c=>c.name||c.email);
+    if(d.kind==='team')return '<tr><td>'+button('team-edit',esc(d.name),'data-id="'+esc(d.id)+'"','open')+'<div class="meta">'+esc(d.project+' · '+(d.email||''))+'</div></td><td>'+tag('Equipo del proyecto')+'</td><td>—</td><td>'+esc(d.next||'Solicitar respuesta')+'<div class="meta">'+esc(short(d.nextDate))+'</div></td><td>'+button('team-edit','Actualizar','data-id="'+esc(d.id)+'"')+'</td></tr>';
     const reason=d.responseStatus==='Pendiente de respuesta'?'Respuesta pendiente':d.kind==='license'?'Renovación':'Seguimiento';
     return '<tr><td>'+openBtn(d,d.name,person?[person.name,person.email,person.phone].filter(Boolean).join(' · '):d.project)+'</td>'+
       '<td>'+tag(reason,d.nextDate&&d.nextDate<today()?'warm':'neutral')+'</td>'+
@@ -1809,3 +1813,10 @@ async function trashRecord(row,buttonEl){
  }catch(error){toast(error.code==='PGRST202'?'Activa primero la consulta 23 en Supabase.':error.message);}
  finally{if(buttonEl.isConnected)buttonEl.disabled=false;}
 }
+
+let teamRows=[],teamError='';
+async function loadTeam(){try{teamRows=await crmConnection.request('crm_project_team?select=*&order=name');teamError='';}catch(e){teamRows=[];teamError=e.message;}}
+function team(){return head('Equipo de proyectos','Contactos internos, coordinación y próximos pasos.',button('team-new','＋ Nuevo contacto','','primary'))+(teamError?'<p class="error">'+esc(teamError)+'</p>':'')+projects.map(p=>{const list=teamRows.filter(r=>r.project_id===projectIds[p]);return '<section class="card">'+cardHead(p,list.length+' contactos',button('team-new','＋ Añadir','data-project="'+esc(p)+'"'))+(list.length?'<div class="scroll"><table><thead><tr><th>Nombre</th><th>Cargo / contacto</th><th>Próximo paso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+button('team-edit',esc(r.name),'data-id="'+esc(r.id)+'"','open')+'</td><td>'+esc(r.data.role||'')+'<div class="meta">'+esc([r.data.email,r.data.phone].filter(Boolean).join(' · '))+'</div></td><td>'+esc(r.data.next||'—')+'</td><td>'+esc(short(r.data.nextDate))+'</td><td>'+esc(r.data.status||'Activo')+'</td></tr>').join('')+'</tbody></table></div>':blank('Sin contactos todavía.'))+'</section>';}).join('');}
+function teamEditor(r,p){const d=r?.data||{};const selected=projects.find(k=>projectIds[k]===r?.project_id)||p||projects[0];const field=(k,l,t='text')=>'<label>'+esc(l)+'<input name="'+k+'" type="'+t+'" value="'+esc(d[k]||'')+'"></label>';const linked=Array.isArray(d.links)?d.links:[];const log=Array.isArray(d.log)?d.log:[];editor=null;$('modal-content').innerHTML='<header class="dialog-head"><h2>'+esc(r?.name||'Nuevo contacto del equipo')+'</h2>'+button('close','✕')+'</header><div class="dialog-body"><form id="team-form" data-id="'+esc(r?.id||'')+'"><div class="grid"><label>Nombre<input name="name" required value="'+esc(r?.name||'')+'"></label><label>Proyecto<select name="project" required>'+opts(projects,selected)+'</select></label>'+field('role','Cargo')+field('email','Email','email')+field('phone','Teléfono','tel')+field('responsibility','Área de responsabilidad')+field('nextDate','Fecha del seguimiento','date')+'<label>Estado<select name="status">'+opts(['Activo','Inactivo'],d.status||'Activo')+'</select></label><label>Respuesta<select name="responseStatus">'+opts(['No requiere respuesta','Pendiente de respuesta','Respondido'],d.responseStatus||'No requiere respuesta')+'</select></label></div><label>Próximo paso / tarea<textarea name="next">'+esc(d.next||'')+'</textarea></label><label>Notas<textarea name="notes">'+esc(d.notes||'')+'</textarea></label><label>Registrar comunicación<textarea name="communication" placeholder="Email, llamada, reunión…"></textarea></label><details><summary>Vincular oportunidades</summary><div id="team-links">'+entries('opportunity').filter(x=>x.data.project===selected).map(x=>'<label><input type="checkbox" name="links" value="'+esc(x.record_id)+'"'+(linked.includes(x.record_id)?' checked':'')+'> '+esc(x.data.name)+'</label>').join('')+'</div></details><details><summary>Historial de comunicaciones · '+log.length+'</summary>'+log.slice().reverse().map(x=>'<p>'+esc(x.date)+' · '+esc(x.text)+'</p>').join('')+'</details><p class="error" id="team-form-error"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar contacto</button></div></form></div>';if(!$('modal').open)$('modal').showModal();}
+document.addEventListener('change',e=>{if(e.target.matches('#team-form select[name="project"]')){$('team-links').innerHTML=entries('opportunity').filter(x=>x.data.project===e.target.value).map(x=>'<label><input type="checkbox" name="links" value="'+esc(x.record_id)+'"> '+esc(x.data.name)+'</label>').join('');}});
+document.addEventListener('submit',async e=>{if(e.target.id!=='team-form')return;e.preventDefault();const f=e.target,b=f.querySelector('button[type="submit"]');b.disabled=true;const v=new FormData(f),r=teamRows.find(x=>x.id===f.dataset.id),data=Object.fromEntries(v);delete data.name;delete data.project;delete data.communication;data.links=v.getAll('links');data.log=[...(r?.data.log||[])];if(String(v.get('communication')).trim())data.log.push({date:today(),text:String(v.get('communication')).trim()});try{const payload={name:String(v.get('name')).trim(),project_id:projectIds[v.get('project')],data,updated_at:new Date().toISOString()};if(!payload.name)throw Error('Indica el nombre.');await crmConnection.request('crm_project_team'+(r?'?id=eq.'+encodeURIComponent(r.id):''),{method:r?'PATCH':'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(payload)});$('modal').close();await load();toast('Contacto guardado');}catch(err){$('team-form-error').textContent=err.message;b.disabled=false;}});
