@@ -43,7 +43,7 @@
   const id=panel.project+(preview?'-preview':'');
   const cards=[['won','Vendido','Ventas ganadas. No indica cobros.'],['base','Cierre previsto','Vendido + cierres previstos. Incluye la venta confirmada.'],['optimistic','En evaluación','Vendido + cierres previstos + operaciones en evaluación.']];
   const pending=Number(fc?.missingCount||0)+Number(fc?.undatedCount||0);
-  return '<div class="report-section-heading"><h3>Resultado del trimestre</h3><span class="portal-period">'+esc(quarterLabel(selectedQuarter))+' · '+esc(currency)+'</span></div><div class="portal-finance report-results">'+cards.map(([key,label,hint])=>'<article class="finance-card scenario '+(key==='base'?'finance-primary':'')+'"><div class="report-card-title"><span>'+label+'</span>'+reportHelp(id+'-'+key,label,hint)+'</div><strong>'+esc(numbers?money(numbers[key],currency):'—')+'</strong></article>').join('')+'</div>'+(pending?'<p class="report-alert">'+esc(pending)+' registros por revisar</p>':'')+(!fc||fc.model!=='categorical-v1'?'<p class="report-alert">Previsión pendiente</p>':'');
+  return '<div class="report-section-heading"><h3>Resultado del trimestre</h3><span class="portal-period">'+esc(quarterLabel(selectedQuarter))+' · '+esc(currency)+'</span></div><div class="portal-finance report-results">'+cards.map(([key,label,hint])=>'<article class="finance-card scenario '+(key==='base'?'finance-primary':'')+'"><div class="report-card-title"><span>'+label+'</span>'+reportHelp(id+'-'+key,label,hint)+'</div><strong>'+esc(numbers?money(numbers[key],currency):'—')+'</strong></article>').join('')+'</div>'+(pending?issueNotice(panel.project,'forecast',pending+' operaciones con datos pendientes',preview):'')+(!fc||fc.model!=='categorical-v1'?'<p class="report-alert">Previsión pendiente</p>':'');
  }
  function financialDetails(panel,preview){
   const fc=forecasts.find(f=>f.project===panel.project&&f.quarter===selectedQuarter);
@@ -168,10 +168,11 @@
   if(issue&&context?.owner){
    issue.disabled=true;
    try{
-    const items=await rpc('crm_portal_potential_issues',{p_project:issue.dataset.project,p_type:issue.dataset.potentialIssues});
+    const isForecast=issue.dataset.potentialIssues==='forecast';
+    const items=await rpc(isForecast?'crm_portal_forecast_issues':'crm_portal_potential_issues',isForecast?{p_project:issue.dataset.project,p_quarter:selectedQuarter}:{p_project:issue.dataset.project,p_type:issue.dataset.potentialIssues});
     let dialog=document.getElementById('potential-issues-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='potential-issues-dialog';dialog.className='card';document.body.append(dialog);}
-    dialog.innerHTML='<h2>'+esc(issue.dataset.potentialIssues==='pending'?'Cuentas sin cálculo completo':'Licencias vencidas')+'</h2><div class="scroll"><table><thead><tr><th>Ficha</th><th>Revisar</th><th></th></tr></thead><tbody>'+items.map(r=>'<tr><td>'+esc(r.name)+(r.account?'<small class="sub"> · '+esc(r.account)+'</small>':'')+'</td><td>'+esc(r.reason)+'</td><td><a href="../?record='+encodeURIComponent(r.id)+'">Abrir ficha ↗</a></td></tr>').join('')+'</tbody></table></div>'+(!items.length?'<p>Sin incidencias actuales. Actualiza el informe.</p>':'')+'<form method="dialog"><button>Cerrar</button></form>';dialog.showModal();
-   }catch(error){alert('No se pudo abrir el detalle. Comprueba que has ejecutado la consulta 26. '+error.message);}finally{issue.disabled=false;}return;
+    dialog.innerHTML='<h2>'+esc(isForecast?'Operaciones con datos pendientes · '+quarterLabel(selectedQuarter):issue.dataset.potentialIssues==='pending'?'Cuentas sin cálculo completo':'Licencias vencidas')+'</h2><div class="scroll"><table><thead><tr><th>Ficha</th><th>Revisar</th><th></th></tr></thead><tbody>'+items.map(r=>'<tr><td>'+esc(r.name)+(r.operation?'<small class="sub"> · '+esc(r.operation)+'</small>':'')+(r.account?'<small class="sub"> · '+esc(r.account)+'</small>':'')+'</td><td>'+esc(r.reason)+'</td><td><a href="../?record='+encodeURIComponent(r.id)+'">Abrir ficha ↗</a></td></tr>').join('')+'</tbody></table></div>'+(!items.length?'<p>Sin incidencias actuales. Actualiza el informe.</p>':'')+'<form method="dialog"><button>Cerrar</button></form>';dialog.showModal();
+   }catch(error){alert('No se pudo abrir el detalle. Comprueba que has ejecutado la consulta '+(issue.dataset.potentialIssues==='forecast'?'27':'26')+'. '+error.message);}finally{issue.disabled=false;}return;
   }
 
   const help=e.target.closest('[data-report-help]');if(help){const target=$(help.dataset.reportHelp);if(target){target.hidden=!target.hidden;help.setAttribute('aria-expanded',String(!target.hidden));}return;}
