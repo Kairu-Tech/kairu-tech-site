@@ -267,7 +267,10 @@ function formField([key,label,typ='text',required=false],data){
   if(typ==='offering'){const values=[...new Set([...(offeringsByProject[data.project]||['Otro servicio']),...(data.offering?[data.offering]:[])])];return '<label>Qué ofrecemos<select name="offering">'+opts(values,data.offering||'','Seleccionar')+'</select></label>';}
   if(typ==='municipality')return municipalityEditor(data);
   if(['municipality','province','autonomousCommunity'].includes(key))return '<input type="hidden" name="'+key+'" value="'+esc(data[key]||'')+'">';
-  if(typ==='department')return '<label>'+esc(label)+'<input name="department" value="'+esc(data.department||'')+'" list="department-options" placeholder="Ej. Policía Local"><datalist id="department-options">'+departmentOptions.map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist></label>';
+  if(typ==='department'){
+    const current=data.department||'',custom=Boolean(current&&!departmentOptions.includes(current)),other=current==='Otros';
+    return '<div class="department-field" data-custom-department="'+esc(custom&&!other?current:'')+'"><label>'+esc(label)+'<select data-department-choice>'+opts([...departmentOptions,'Otros'],custom?'Otros':current,'Seleccionar')+'</select></label><label data-department-detail'+(custom?'':' hidden')+'>Especificar departamento<input name="department" value="'+esc(other?'':current)+'" placeholder="Ej. Policía Portuaria"'+(custom?' required':'')+'></label></div>';
+  }
   if(typ==='contacts')return contactsEditor(readContacts(data));
   if(key==='payerName')return '<label>Nombre de otra entidad<input name="payerName" value="'+esc(data.payerName||'')+'"'+(data.payerType==='Otra entidad'?'':' disabled')+'></label>';
   if(typ==='partner'){
@@ -619,6 +622,13 @@ document.addEventListener('input',e=>{
   if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();}
 });
 document.addEventListener('change',e=>{
+  if(e.target.matches('[data-department-choice]')){
+    const box=e.target.closest('.department-field'),input=box.querySelector('[name="department"]'),other=e.target.value==='Otros';
+    if(other){input.value=box.dataset.customDepartment||'';}else{if(!box.querySelector('[data-department-detail]').hidden)box.dataset.customDepartment=input.value;input.value=e.target.value;}
+    box.querySelector('[data-department-detail]').hidden=!other;input.required=other;if(other)input.focus();
+  }
+  if(['clientId','accountId'].includes(e.target.name))queueMicrotask(()=>{for(const box of e.target.form?.querySelectorAll('.department-field')||[]){const input=box.querySelector('[name="department"]'),custom=Boolean(input.value&&!departmentOptions.includes(input.value));box.querySelector('[data-department-choice]').value=custom?'Otros':input.value;box.querySelector('[data-department-detail]').hidden=!custom;input.required=custom;}});
+
   const el=e.target;
   if(el.closest('#editor')&&['currentFundingEnabled','potentialContractModel'].includes(el.name)){syncAccountFunding();syncGrowth();}
   if(el.closest('#editor')&&['potentialUsers','potentialCoveredUsers'].includes(el.name)){if(el.name==='potentialCoveredUsers')editor.coveredManual=true;syncPotential();syncGrowth();}
@@ -1645,7 +1655,7 @@ function growthForecast(all){
  const values=[...choices.values()].map(growthMetrics),ready=values.filter(g=>g.state==='calculated'),total=ready.reduce((n,g)=>n+g.annual,0),users=ready.reduce((n,g)=>n+g.users,0);
  const expansion=ready.filter(g=>g.model!=='municipal'),municipal=ready.filter(g=>g.model==='municipal');
  const card=(title,list)=>'<article><span>'+title+'</span><strong>'+esc(list.length?money(list.reduce((n,g)=>n+g.annual,0),'EUR')+'/año':'—')+'</strong><small>'+list.length+' cuentas</small></article>';
- return '<section class="card growth-summary"><h3>Crecimiento por desarrollar · fuera de previsión</h3><div class="source-grid">'+card('Ampliación de usuarios',expansion)+card('Contratación municipal · licencia completa',municipal)+'</div><p class="sub">'+esc(values.length-ready.length)+' cuentas por revisar · cada cuenta cuenta una vez. La contratación municipal es valor bruto de nueva operación.</p></section>';
+ return '<section class="card growth-summary"><h3>Crecimiento por desarrollar · fuera de previsión</h3><div class="source-grid">'+card('Ampliar licencias actuales · ingreso adicional',expansion)+card('Pasar a contratación municipal · contrato completo',municipal)+'</div><p class="sub">'+esc(values.length-ready.length)+' cuentas sin cálculo completo · potencial sin confirmar. Contrato municipal: valor completo, no incremento neto.</p></section>';
 }
 
 function currentClientContract(d){
