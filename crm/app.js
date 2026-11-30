@@ -6,6 +6,8 @@ const colors=['zentynel','flowity','metadology'];
 const stages=['Prospección','Contacto inicial','Cualificación','Reunión / demo','Propuesta','Negociación','Cierre ganado','Cierre perdido','Renovación','Seguimiento','En pausa'];
 const channelTypes=['Venta directa','Partner / distribuidor'];
 const accountRoles=['Cliente final','Partner / distribuidor','Proveedor','Por clasificar'];
+const collaborationStageLabel=s=>s==='Cierre ganado'?'Colaboración acordada':s==='Cierre perdido'?'Descartada':s;
+const isCollaboration=d=>d?.kind==='opportunity'&&d.opportunityPurpose==='collaboration';
 const collaborationStates=['Por clasificar','Potencial','En conversaciones','Colaborador activo','En pausa','Finalizada'];
 const isPartnerAccount=d=>d?.kind==='client'&&['Partner / distribuidor','Proveedor'].includes(accountRole(d));
 const marketSectors=['Público','Privado','Mixto','Por clasificar'];
@@ -61,7 +63,7 @@ const quarterFor=d=>d?d.slice(0,4)+'-T'+Math.ceil(Number(d.slice(5,7))/3):'';
 const value=x=>x!==''&&x!=null;
 const active=d=>!['Cierre ganado','Cierre perdido','En pausa'].includes(d.stage);
 const hasAction=d=>!['Cierre perdido','En pausa'].includes(d.stage)&&d.next;
-const filterFields=[['project','Proyecto'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['collaborationStatus','Colaboración'],['municipality','Municipio'],['province','Provincia'],['sector','Actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
+const filterFields=[['project','Proyecto'],['opportunityPurpose','Objetivo'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['collaborationStatus','Colaboración'],['municipality','Municipio'],['province','Provincia'],['sector','Actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
 const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['reviews','◷','Revisión semanal'],['trash','▤','Papelera']];
 const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
@@ -79,7 +81,7 @@ const forecastCategoryLabel=v=>forecastLabels[v]||v;
 const operationFields=[['operationUsers','Usuarios de la operación actual','users'],['operationAnnual','Estimación anual del alcance actual (€ sin IVA)','calculated'],['operationFirstYear','Estimación del primer año (€ sin IVA)','calculated'],['operationBasis','Cálculo de la operación actual','calculatedText'],['operationTariffVersion','Tarifa aplicada a la operación','calculated'],['forecastBasis','Importe estimado a prever',[['annual','Anual recurrente'],['firstYear','Primer año con onboarding']]]];
 const commercialValueFields=[['budgetAmount','Importe del presupuesto sin IVA','amount'],['confirmedAmount','Importe final acordado sin IVA','amount'],['amountOrigin','Origen del importe para forecast','calculated']];
 const fields=[
-  ['name','Cuenta / oportunidad','text',true],['project','Proyecto',projects,true],['accountRole','Tipo de cuenta',accountRoles],...channelFields,['stage','Estado comercial',stages,true],...ownerFields,...responseFields,
+  ['opportunityPurpose','Objetivo de la oportunidad',[['sale','Venta a cliente'],['collaboration','Colaboración con partner']]],['name','Cuenta / oportunidad','text',true],['project','Proyecto',projects,true],['accountRole','Tipo de cuenta',accountRoles],...channelFields,['stage','Estado comercial',stages,true],...ownerFields,...responseFields,
   ['accountId','Cuenta vinculada','client'],['sourcePartnerId','Partner / proveedor vinculado','partnerAccount'],['partnerCommission','Comisión del partner sin IVA','amount'],['projectNet','Ingreso del proyecto sin IVA','amount'],...paymentFields,['organisation','Organismo, empresa, proveedor o partner'],['type','Tipo de oportunidad',types],['marketSector','Sector público / privado',marketSectors],['entityType','Tipo de organismo','entity'],['department','Departamento / colectivo','department'],...locationFields,['sector','Actividad / sector específico'],
   ['country','País','country'],['region','Región','region'],['territory','Comunidad / territorio'],
   ...operationFields,...commercialValueFields,...potentialFields,...growthFields,['offering','Qué ofrecemos','offering'],['priority','Prioridad',priorities],['risk','Riesgo'],['contacts','Contactos','contacts'],
@@ -199,7 +201,7 @@ function home(){
     '</div>'+todayContactsPanel()+renewalAlertPanel();
 }
 function scoped(){
-  return [...opportunities(),...partnerPipeline()].filter(d=>{
+  return opportunities().filter(d=>{
     if(view==='project'&&d.project!==project)return false;
     if(subset==='spain'&&d.country!=='España')return false;
     if(subset==='portugal'&&d.country!=='Portugal')return false;
@@ -227,7 +229,7 @@ function pipeline(){
   const all=scoped(),scope=all.filter(d=>pipelineMatches(d)),title=view==='project'?project:'Pipeline comercial';
   const specialized=view==='project'&&subsets[project];
   const available=filterFields.filter(([k])=>view!=='project'||k!=='project');
-  const field=([k,l])=>'<label>'+l+'<select data-filter="'+k+'">'+opts([...new Set(scope.map(d=>d[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(v=>k==='commercialMonth'?[v,monthLabel(v)]:k==='forecastCategory'?[v,forecastCategoryLabel(v)]:v),filters[k],'Todos')+'</select></label>';
+  const field=([k,l])=>'<label>'+l+'<select data-filter="'+k+'">'+opts([...new Set(scope.map(d=>d[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(v=>k==='commercialMonth'?[v,monthLabel(v)]:k==='forecastCategory'?[v,forecastCategoryLabel(v)]:k==='opportunityPurpose'?[v,v==='collaboration'?'Colaboración con partner':'Venta a cliente']:v),filters[k],'Todos')+'</select></label>';
   const basic=mainPipelineFilters.map(k=>available.find(f=>f[0]===k)).filter(Boolean).map(field).join(''),extra=available.filter(([k])=>!mainPipelineFilters.includes(k)).map(field).join(''),extraCount=available.filter(([k])=>!mainPipelineFilters.includes(k)&&filters[k]).length;
   return head(title,view==='project'?'Oportunidades y seguimiento del proyecto.':'Prospección, cierre, renovación y seguimiento en una sola vista.')+
     (specialized?'<div class="chips">'+specialized.map(([k,l])=>button('subset',l,'data-key="'+k+'"',k===subset?'selected':'')).join('')+'</div>':'')+
@@ -243,12 +245,12 @@ function resultTable(){
   const showProject=view!=='project';
   const dateCell=d=>d.nextDate?new Intl.DateTimeFormat('es-ES',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Madrid'}).format(new Date(d.nextDate+'T12:00Z')):'—';
   const origin=d=>{const channel=channelDetails(d);return channel.channelType==='Venta directa'?'Venta directa':channel.channelPartner||channel.channelType;};
-  return count+'<div class="scroll"><table class="crm-list"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Departamento</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Ampliación potencial / año</th><th>Cobro</th><th>Próxima acción</th><th>Fecha</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div></td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(d.kind==='partner-lead'?'Captación de colaborador':accountRole(d))+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+(d.amountOrigin?'<small class="amount-origin">'+esc(d.amountOrigin)+'</small>':''):'—')+'</td><td>'+growthCell(d)+'</td><td>'+esc(d.stage==='Cierre ganado'?(d.kind==='license'?get(d.id)?.data.renewalPaymentStatus:d.paymentStatus)||'Por confirmar':'—')+'</td><td>'+esc(d.next||'—')+'</td><td class="nobr">'+esc(dateCell(d))+'</td></tr>').join('')+'</tbody></table></div>';
+  return count+'<div class="scroll"><table class="crm-list"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Departamento</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Ampliación potencial / año</th><th>Cobro</th><th>Próxima acción</th><th>Fecha</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div></td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(isCollaboration(d)?'Colaboración con partner':accountRole(d))+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):isCollaboration(d)?collaborationStageLabel(d.stage):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+(d.amountOrigin?'<small class="amount-origin">'+esc(d.amountOrigin)+'</small>':''):'—')+'</td><td>'+growthCell(d)+'</td><td>'+esc(d.stage==='Cierre ganado'?(d.kind==='license'?get(d.id)?.data.renewalPaymentStatus:d.paymentStatus)||'Por confirmar':'—')+'</td><td>'+esc(d.next||'—')+'</td><td class="nobr">'+esc(dateCell(d))+'</td></tr>').join('')+'</tbody></table></div>';
 }
 const goalFields=[['name','Objetivo','text',true],['project','Proyecto',projects,true],['quarter','Trimestre (AAAA-T1 a AAAA-T4)','quarter',true],['currency','Moneda',['EUR','USD','GBP','MXN','CLP','BRL','COP','PEN'],true],['conservative','Conservador','amount'],['base','Base','amount'],['upside','Optimista','amount'],['linked','Sustituir por una oportunidad','link'],['notes','Notas y supuestos','textarea']];
 const reviewFields=[['name','Título','text',true],['reviewDate','Fecha de revisión','date',true],['project','Proyecto',projects],['reviewNext','Próxima revisión','date'],['notes','Decisiones, cambios de prioridad y próximos pasos','textarea',true]];
 function forecast(){
- const all=opportunities().filter(d=>(!fChannel||channelDetails(d).channelType===fChannel)&&(!fPartner||channelDetails(d).channelPartner===fPartner)&&(!fProject||d.project===fProject));
+ const all=opportunities().filter(d=>!isCollaboration(d)&&(!fChannel||channelDetails(d).channelType===fChannel)&&(!fPartner||channelDetails(d).channelPartner===fPartner)&&(!fProject||d.project===fProject));
  const candidates=all.filter(d=>quarterFor(d.closeDate)===fQuarter&&!['Cierre perdido','En pausa'].includes(d.stage)&&d.quoteStatus!=='Rechazado');
  const ready=candidates.filter(d=>value(d.amount)&&Number(d.amount)>0&&['Confirmada','Probable','Posible'].includes(forecastCategoryFor(d)));
  const pending=all.filter(d=>active(d)&&d.quoteStatus!=='Rechazado'&&forecastCategoryFor(d)!=='Fuera de previsión'&&(!d.closeDate||!value(d.amount)||forecastCategoryFor(d)==='Por clasificar'));
@@ -369,7 +371,7 @@ function opportunityEditorFields(d,all){
  const used=new Set();
  const render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);const labels={operationUsers:'Usuarios de la venta actual',amount:'Importe de la venta sin IVA',potentialUsers:'Usuarios potenciales totales',potentialFirstYear:'Potencial total · primer año sin IVA'};return formField(labels[f[0]]?[f[0],labels[f[0]],...f.slice(2)]:f,d);}).join('');
  const block=(title,content,id='')=>'<section class="editor-section editor-primary"><h3>'+esc(title)+'</h3><div class="fields"'+(id?' id="'+id+'"':'')+'>'+content+'</div></section>';
- const identity=render(['accountId','project','country','marketSector','entityType','sector','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner','contacts']);
+ const identity=render(['opportunityPurpose','accountId','project','country','marketSector','entityType','sector','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner','contacts']);
  const current=render(['offering','forecastBasis','operationUsers','amount','currency']);
  const potential=render(['potentialUsers','potentialFirstYear','potentialCoveredUsers','growthUsers','growthAnnual']);
  let html='<div id="opportunity-main"><div id="required-fields">'+block('Cliente y contacto',identity,'identity-fields');
@@ -484,13 +486,13 @@ async function persistAccountLicense(entry){
   }finally{entry.saving=false;}
 }
 function saleCloseFields(d){
- if(d.kind!=='opportunity'||d.closedAccountId)return '';
+ if(d.kind!=='opportunity'||d.closedAccountId||isCollaboration(d))return '';
  const accounts=entries('client').map(r=>r.data).filter(a=>a.project===d.project);
  return '<section id="sale-close" class="editor-section editor-primary"'+(d.stage==='Cierre ganado'?'':' hidden')+'><h3>Guardar venta y vincular cliente</h3><p class="sub">Vincula la venta a su cuenta y licencia.</p><div class="fields"><label>Cuenta existente<select name="closeAccount">'+opts(accounts.map(a=>[a.id,a.name]),d.accountId||'','Crear o buscar por nombre')+'</select></label><label>Nombre de cuenta nueva<input name="closeAccountName" value="'+esc(d.organisation||d.name)+'"></label><label>Licencia de esta venta<select name="closeLicenseMode">'+opts([['none','Sin licencia'],['create','Crear licencia'],['update','Actualizar licencia existente']],'none')+'</select></label><label>Licencia existente<select name="closeLicense">'+opts(entries('license').filter(r=>r.data.project===d.project).map(r=>[r.data.id,r.data.name]),'','Seleccionar')+'</select></label><label>Inicio de licencia<input name="closeStart" type="date"></label><label>Vencimiento de licencia<input name="closeEnd" type="date"></label><label>Usuarios totales tras la venta<input name="closeUsers" type="number" min="1" step="1" value="'+esc(d.operationUsers||'')+'"></label><label>Departamento contratado<input name="closeDepartment" value="'+esc(d.department||'')+'"></label></div><p class="sub">Ampliación: importe adicional y usuarios totales finales.</p></section>';
 }
 function syncSaleClose(){
  const f=$('editor'),area=$('sale-close');if(!f||!area)return;
- const active=f.elements.stage.value==='Cierre ganado';area.hidden=!active;if(active)$('required-fields')?.append(area);
+ const active=f.elements.stage.value==='Cierre ganado'&&f.elements.opportunityPurpose?.value!=='collaboration';area.hidden=!active;if(active)$('required-fields')?.append(area);
  const selected=f.elements.closeLicense.value,account=f.elements.closeAccount.value||f.elements.accountId.value;
  f.elements.closeLicense.innerHTML=opts(entries('license').filter(r=>r.data.project===f.elements.project.value&&(!account||r.data.clientId===account)).map(r=>[r.data.id,r.data.name]),selected,'Seleccionar');
  const mode=f.elements.closeLicenseMode.value;
@@ -517,7 +519,7 @@ function showEditor(row,kind='opportunity',seed={}){
   (row&&['client','opportunity','license'].includes(d.kind)?button('activity','Actualizar','data-id="'+esc(d.id)+'"'):'')+
   (row&&['client','license','opportunity'].includes(d.kind)?button('trash-record','Papelera','data-id="'+esc(d.id)+'"','danger-text'):'')+(row&&d.kind==='license'?licensePeriodButton(d):'')+'<button type="submit" class="primary">'+(['client','license','opportunity'].includes(d.kind)?'Guardar cambios':'Guardar')+'</button></div></form>'+(['client','license','opportunity'].includes(d.kind)?'<div id="opportunity-history" hidden>':'')+importOriginDetails(d)+(row?'<details class="editor-section editor-activity"><summary>Actividad y comunicaciones</summary>'+activityTimeline(d)+'</details>':'')+'<div id="history"></div>'+(['client','license','opportunity'].includes(d.kind)?'</div>':'')+'</div>';
   const initial=$('editor').querySelector('.initial-license');if(initial&&$('opportunity-main'))$('opportunity-main').append(initial);
-  syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();syncAccountFunding();syncPartnerAccount();
+  syncMunicipalityVisibility();syncConditionalRequired();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();syncAccountFunding();syncPartnerAccount();syncCollaborationForm();
   if(!$('modal').open)$('modal').showModal();
   $('modal').scrollTop=0;
 }
@@ -565,7 +567,7 @@ document.addEventListener('submit',async e=>{
   const submit=e.target.querySelector('[type=submit]');submit.disabled=true;
   try {
     if(d.kind==='client'){applyAccountFunding(d,form);applyPotential(d);applyGrowth(d);}
-    if(d.kind==='opportunity'){if(d.sourcePartnerId){const partner=get(d.sourcePartnerId)?.data;if(!isPartnerAccount(partner)||partner.project!==d.project)throw Error('Selecciona un partner o proveedor del mismo proyecto.');if(accountRole(partner)==='Partner / distribuidor'){d.channelType='Partner / distribuidor';d.channelPartner=partner.name;}}for(const k of ['partnerCommission','projectNet'])if(d[k]&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0))throw Error('Revisa los importes del partner.');applyPotential(d);applyOperationValue(d);applyGrowth(d);if(d.offering==='Renovación')throw Error('Gestiona la renovación desde la licencia existente de la cuenta.');validateOpportunityForecast(d);}
+    if(d.kind==='opportunity'){if(isCollaboration(data)&&!isCollaboration(d))throw Error('Crea una nueva oportunidad de venta para conservar el seguimiento de esta colaboración.');if(isCollaboration(d)){const a=get(d.accountId)?.data;if(!isPartnerAccount(a)||a.project!==d.project)throw Error('Vincula una cuenta de partner o proveedor del mismo proyecto.');if(data.closedAccountId)throw Error('Una venta vinculada a licencia no se puede convertir en colaboración.');}if(d.sourcePartnerId){const partner=get(d.sourcePartnerId)?.data;if(!isPartnerAccount(partner)||partner.project!==d.project)throw Error('Selecciona un partner o proveedor del mismo proyecto.');if(accountRole(partner)==='Partner / distribuidor'){d.channelType='Partner / distribuidor';d.channelPartner=partner.name;}}for(const k of ['partnerCommission','projectNet'])if(d[k]&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0))throw Error('Revisa los importes del partner.');applyPotential(d);applyOperationValue(d);applyGrowth(d);if(d.offering==='Renovación')throw Error('Gestiona la renovación desde la licencia existente de la cuenta.');validateOpportunityForecast(d);}
     if(['client','opportunity'].includes(d.kind)){
       d.municipalityNotApplicable=form.has('municipalityNotApplicable');
       if(d.country==='España'&&!d.municipalityNotApplicable&&!d.municipalityCode)throw Error('Selecciona el municipio o marca No corresponde si la cuenta no es municipal.');
@@ -622,7 +624,7 @@ document.addEventListener('submit',async e=>{
       editor.creationPayload={p_account_id:d.id,p_license_id:editor.initialLicenseId,p_project_id:projectIds[d.project],p_account_data:d,p_license_data:{startDate:start,endDate:end,amount,department:d.department||'',currency:String(form.get('initialCurrency')||'EUR')},p_reason:String(form.get('reason')||'')};
       await persistAccountLicense(editor);return;
     }
-    if(d.kind==='opportunity'&&d.stage==='Cierre ganado'&&!data.closedAccountId&&e.target.elements.closeLicenseMode){
+    if(d.kind==='opportunity'&&!isCollaboration(d)&&d.stage==='Cierre ganado'&&!data.closedAccountId&&e.target.elements.closeLicenseMode){
       if(d.type==='Renovación')throw Error('Gestiona la renovación desde su licencia existente.');
       const license=get(form.get('closeLicense'));
       editor.salePayload={p_request_id:crypto.randomUUID(),p_id:d.id,p_version:row?.version??-1,p_project:projectIds[d.project],p_data:d,p_account:form.get('closeAccount')||d.accountId||null,p_account_name:String(form.get('closeAccountName')||d.name),p_license_mode:form.get('closeLicenseMode'),p_license:license?.data.id||null,p_license_version:license?.version??-1,p_license_data:{startDate:form.get('closeStart')||'',endDate:form.get('closeEnd')||'',users:form.get('closeUsers')||'',department:form.get('closeDepartment')||d.department||''}};
@@ -644,6 +646,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
 });
 document.addEventListener('change',e=>{
+  if(e.target.name==='opportunityPurpose'){syncCollaborationForm();if(e.target.value!=='collaboration')syncOperationValue();}
+
   if(e.target.closest('#editor')&&['accountRole','project'].includes(e.target.name))queueMicrotask(syncPartnerAccount);
   if(e.target.name==='sourcePartnerId'){const p=get(e.target.value)?.data;if(p&&accountRole(p)==='Partner / distribuidor'){e.target.form.elements.channelType.value='Partner / distribuidor';e.target.form.elements.channelType.dispatchEvent(new Event('change',{bubbles:true}));e.target.form.elements.channelPartner.value=p.name;}}
 
@@ -765,6 +769,7 @@ document.addEventListener('click',async e=>{
   if(action==='potential-recalculate'){syncPotential(true);syncGrowth();}
   if(action==='quick-open'){location.hash='quick/'+id+'/'+(row?.version??0);}
   if(action==='quick-full'&&row&&!quickState?.saving)showEditor(row);
+  if(action==='new-collaboration'&&row){const a=row.data;showEditor(null,'opportunity',{opportunityPurpose:'collaboration',accountId:a.id,name:'Colaboración con '+a.name,project:a.project,country:a.country,marketSector:a.marketSector,entityType:a.entityType,sector:a.sector,accountRole:accountRole(a),contacts:readContacts(a),channelType:'Venta directa',municipalityNotApplicable:true,forecastCategory:'Fuera de previsión'});}
   if(action==='new-partner'){showEditor(null,'client',{accountRole:'Partner / distribuidor',collaborationStatus:'Potencial',channelType:'Venta directa',municipalityNotApplicable:true});}
   if(action==='new-client')showEditor(null,'client');
   if(action==='new-license')showEditor(null,'license');
@@ -865,16 +870,17 @@ function licenseTiming(d){
   if(days<=90)return {key:'90',label:'Vence en '+days+' días',color:''};
   return {key:'later',label:'En plazo según fechas',color:'green'};
 }
+function syncCollaborationForm(){const f=$('editor');if(!f||editor?.data.kind!=='opportunity')return;const collaboration=f.elements.opportunityPurpose?.value==='collaboration';for(const option of f.elements.stage?.options||[])option.textContent=collaboration?collaborationStageLabel(option.value):option.value;for(const section of f.querySelectorAll('#operation-area,#non-zentynel-value,#potential-area')){const group=section.closest('section');if(group)group.hidden=collaboration;}for(const name of ['amount','currency','forecastCategory','closeDate','operationUsers','budgetAmount','confirmedAmount','paymentDate','partnerCommission','projectNet'])if(f.elements[name]){const field=f.elements[name];if(!Object.hasOwn(field.dataset,'saleRequired'))field.dataset.saleRequired=String(field.required);field.required=collaboration?false:field.dataset.saleRequired==='true';}const forecast=f.elements.forecastCategory?.closest('section');if(forecast)forecast.hidden=collaboration;if(f.elements.accountId)f.elements.accountId.required=collaboration;const label=f.elements.accountId?.closest('label');if(label&&label.firstChild.nodeType===3)label.firstChild.textContent=collaboration?'Empresa colaboradora':'Cuenta vinculada';for(const title of ['Presupuesto y cálculo','Cobro'])for(const section of f.querySelectorAll('#opportunity-more>section'))if(section.querySelector('h3')?.textContent===title)section.hidden=collaboration;if(collaboration&&f.elements.forecastCategory)f.elements.forecastCategory.value='Fuera de previsión';syncSaleClose();}
 let partnerCountry='',partnerState='';
-function partnerPipeline(){return entries('client').map(r=>r.data).filter(d=>isPartnerAccount(d)&&['Potencial','En conversaciones','En pausa'].includes(d.collaborationStatus)).map(d=>({...d,kind:'partner-lead',stage:d.collaborationStatus==='En pausa'?'En pausa':d.collaborationStatus==='En conversaciones'?'Cualificación':'Prospección',amount:'',forecastCategory:'Fuera de previsión',type:'Captación de colaborador'}));}
 function partnerMatches(d,a){const source=d.kind==='license'?(get(d.clientId)?.data||d):d;return d.project===a.project&&(source.sourcePartnerId===a.id||(!source.sourcePartnerId&&accountRole(a)==='Partner / distribuidor'&&channelDetails(d).channelType==='Partner / distribuidor'&&normalizePartnerName(canonicalPartner(channelDetails(d).channelPartner))===normalizePartnerName(canonicalPartner(a.name))));}
-function partnerDeals(a){return [...entries('opportunity').map(r=>r.data),...renewalOpportunities()].filter(d=>partnerMatches(d,a));}
+function partnerDeals(a){return [...entries('opportunity').map(r=>r.data),...renewalOpportunities()].filter(d=>!isCollaboration(d)&&partnerMatches(d,a));}
 function partnerLinkedAccounts(a){return entries('client').map(r=>r.data).filter(d=>d.id!==a.id&&!isPartnerAccount(d)&&partnerMatches(d,a));}
 function partnerLicenseList(a){const licenses=entries('license').map(r=>r.data).filter(d=>partnerMatches(d,a));return '<details class="partner-linked-fold"><summary>Licencias vinculadas ('+licenses.length+' periodos)</summary>'+(licenses.length?'<div class="scroll"><table><thead><tr><th>Licencia</th><th>Cuenta</th><th>Periodo</th><th>Renovación</th></tr></thead><tbody>'+licenses.map(d=>'<tr><td>'+openBtn(d,d.name)+'</td><td>'+esc(get(d.clientId)?.data.name||'—')+'</td><td>'+esc(d.startDate||'Por confirmar')+' — '+esc(d.endDate||'Por confirmar')+'</td><td>'+tag(renewalStatus(d))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Sin licencias vinculadas.</p>')+'</details>';}
 function normalizePartnerName(v){return String(v||'').trim().normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();}
 function partnerMoney(list,field='amount'){const sums=new Map();for(const d of list)if(value(d[field])&&Number.isFinite(Number(d[field])))sums.set(d.currency||'EUR',(sums.get(d.currency||'EUR')||0)+Number(d[field]));return [...sums].map(([c,n])=>money(n,c)).join(' · ')||'—';}
 function partnerTable(data){return '<div class="scroll"><table class="crm-list"><thead><tr><th>Partner / proveedor</th><th>Proyecto</th><th>País</th><th>Tipo</th><th>Colaboración</th><th>Contacto principal</th><th>Ventas abiertas</th><th>Ventas ganadas</th><th>Próxima acción</th><th>Fecha</th></tr></thead><tbody>'+data.map(a=>{const deals=partnerDeals(a);return '<tr><td>'+openBtn(a,a.name)+'</td><td>'+esc(a.project)+'</td><td>'+esc(a.country||'—')+'</td><td>'+esc(accountRole(a))+'</td><td>'+tag(a.collaborationStatus||'Por clasificar')+'</td><td>'+esc(readContacts(a)[0]?.name||'—')+'</td><td>'+esc(partnerMoney(deals.filter(d=>active(d))))+'</td><td>'+esc(partnerMoney(deals.filter(d=>d.stage==='Cierre ganado')))+'</td><td>'+esc(a.next||'—')+'</td><td>'+esc(a.nextDate||'—')+'</td></tr>';}).join('')+'</tbody></table></div>';}
-function partnerAccountSummary(a){if(!isPartnerAccount(a))return '';const deals=partnerDeals(a),won=deals.filter(d=>d.stage==='Cierre ganado'),accounts=partnerLinkedAccounts(a);return '<h3>Resumen comercial</h3><p class="sub">Ventas y renovaciones al cliente final · monedas separadas · no se suman otra vez al forecast.</p><div class="source-grid"><article><span>Ventas abiertas</span><strong>'+esc(partnerMoney(deals.filter(d=>active(d))))+'</strong></article><article><span>Ventas ganadas</span><strong>'+esc(partnerMoney(won))+'</strong></article><article><span>Comisiones registradas · ganadas</span><strong>'+esc(partnerMoney(won,'partnerCommission'))+'</strong></article><article><span>Ingreso del proyecto registrado · ganadas</span><strong>'+esc(partnerMoney(won,'projectNet'))+'</strong></article></div><details class="partner-linked-fold"><summary>Clientes vinculados ('+accounts.length+')</summary>'+(accounts.length?accounts.map(d=>'<div class="record">'+openBtn(d,d.name)+'<span>'+esc(d.country||'—')+'</span></div>').join(''):'<p class="sub">Sin clientes vinculados.</p>')+'</details><details class="partner-linked-fold"><summary>Oportunidades y renovaciones ('+deals.length+')</summary>'+(deals.length?'<div class="scroll"><table><thead><tr><th>Oportunidad / renovación</th><th>País</th><th>Estado</th><th>Venta sin IVA</th></tr></thead><tbody>'+deals.map(d=>'<tr><td>'+openBtn(d,d.name)+'</td><td>'+esc(d.country||'—')+'</td><td>'+tag(d.stage)+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency||'EUR'):'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Sin operaciones vinculadas.</p>')+'</details>'+partnerLicenseList(a);}
+function partnerCollaborationList(a){const list=entries('opportunity').map(r=>r.data).filter(d=>isCollaboration(d)&&d.accountId===a.id&&d.project===a.project);return '<details class="partner-linked-fold"><summary>Colaboraciones en seguimiento ('+list.length+')</summary>'+list.map(d=>'<div class="record">'+openBtn(d,d.name)+tag(collaborationStageLabel(d.stage||'Prospección'))+'</div>').join('')+'</details>';}
+function partnerAccountSummary(a){if(!isPartnerAccount(a))return '';const deals=partnerDeals(a),won=deals.filter(d=>d.stage==='Cierre ganado'),accounts=partnerLinkedAccounts(a);return (get(a.id)?button('new-collaboration','＋ Oportunidad de colaboración','data-id="'+esc(a.id)+'"'):'<p class="sub">Guarda la cuenta para crear una oportunidad de colaboración.</p>')+partnerCollaborationList(a)+'<h3>Resumen comercial</h3><p class="sub">Ventas y renovaciones al cliente final · monedas separadas · no se suman otra vez al forecast.</p><div class="source-grid"><article><span>Ventas abiertas</span><strong>'+esc(partnerMoney(deals.filter(d=>active(d))))+'</strong></article><article><span>Ventas ganadas</span><strong>'+esc(partnerMoney(won))+'</strong></article><article><span>Comisiones registradas · ganadas</span><strong>'+esc(partnerMoney(won,'partnerCommission'))+'</strong></article><article><span>Ingreso del proyecto registrado · ganadas</span><strong>'+esc(partnerMoney(won,'projectNet'))+'</strong></article></div><details class="partner-linked-fold"><summary>Clientes vinculados ('+accounts.length+')</summary>'+(accounts.length?accounts.map(d=>'<div class="record">'+openBtn(d,d.name)+'<span>'+esc(d.country||'—')+'</span></div>').join(''):'<p class="sub">Sin clientes vinculados.</p>')+'</details><details class="partner-linked-fold"><summary>Oportunidades y renovaciones ('+deals.length+')</summary>'+(deals.length?'<div class="scroll"><table><thead><tr><th>Oportunidad / renovación</th><th>País</th><th>Estado</th><th>Venta sin IVA</th></tr></thead><tbody>'+deals.map(d=>'<tr><td>'+openBtn(d,d.name)+'</td><td>'+esc(d.country||'—')+'</td><td>'+tag(d.stage)+'</td><td>'+esc(value(d.amount)?money(Number(d.amount),d.currency||'EUR'):'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="sub">Sin operaciones vinculadas.</p>')+'</details>'+partnerLicenseList(a);}
 function syncPartnerAccount(){const f=$('editor');if(!f||editor?.data.kind!=='client')return;const partner=['Partner / distribuidor','Proveedor'].includes(f.elements.accountRole?.value);const section=$('collaboration-fields');if(section){section.hidden=!partner;f.elements.collaborationStatus.required=partner;if(partner&&!f.elements.collaborationStatus.value)f.elements.collaborationStatus.value='Por clasificar';}if($('potential-area'))$('potential-area').hidden=partner||f.elements.project.value!=='Zentynel';const history=f.querySelector('.account-commercial-history')?.closest('section');if(history)history.hidden=partner;const initial=f.querySelector('.initial-license');if(initial){initial.hidden=partner;const checkbox=f.elements.createInitialLicense;if(partner&&checkbox){checkbox.checked=false;checkbox.disabled=true;f.querySelectorAll('#initial-license-fields input,#initial-license-fields select').forEach(el=>el.disabled=true);}else if(checkbox)checkbox.disabled=false;}}
 function customerData(){
   const kind=clientTab==='licenses'?'license':'client';
@@ -1358,6 +1364,7 @@ let salesPeriod=quarterFor(today()),salesProject='',salesCurrency='EUR';
 function commercialLedger(){
   const list=[];
   for(const {data:d} of rows){
+    if(isCollaboration(d))continue;
     if(d.kind==='opportunity')list.push({id:d.id,account:d.accountId||'',project:d.project,name:d.name,department:d.department||'',amount:d.amount,currency:d.currency||'EUR',status:d.stage==='Cierre ganado'?'Confirmado':['Cierre perdido','En pausa'].includes(d.stage)||d.quoteStatus==='Rechazado'?'Excluido':d.amountOrigin?.startsWith('Estimado')?'Estimado':'Presupuestado',date:d.closeDate||'',payment:d.paymentStatus||'Por confirmar',paidDate:d.paymentDate||'',invoice:d.invoiceReference||'',payer:d.payer||''});
     if(d.kind==='license'){
       // A period produced by renewal is already represented by the previous record's renewal.
@@ -1577,7 +1584,7 @@ function resolveOperationValue(d){
 }
 function currentOperationQuote(users){let q=editor.operationDraft||editor.data.operationQuote;if(!q||q.users!==Number(users))q={...zentynelPricing.calculate(users),calculatedAt:new Date().toISOString()};return q;}
 function syncOperationValue(){
- const f=$('editor'),area=$('operation-area');if(!f||editor?.data.kind!=='opportunity'||!area)return;
+ const f=$('editor'),area=$('operation-area');if(!f||editor?.data.kind!=='opportunity'||!area)return;if(f.elements.opportunityPurpose?.value==='collaboration'){syncCollaborationForm();return;}
  area.hidden=f.elements.project.value!=='Zentynel';
  const alternative=$('non-zentynel-value');if(alternative){for(const key of ['offering','forecastBasis','amount','currency']){const label=f.elements[key]?.closest('label');if(label)(area.hidden?alternative:area.querySelector('.fields')).append(label);}if(f.elements.forecastBasis)f.elements.forecastBasis.closest('label').hidden=area.hidden;}
  const users=f.elements.operationUsers,top=$('required-fields');if(users&&top){const label=users.closest('label');if(!users._optionalHome){users._optionalHome=document.createElement('span');users._optionalHome.hidden=true;label.before(users._optionalHome);}if(!area.hidden)f.elements.amount.closest('label').parentElement.insertBefore(label,f.elements.amount.closest('label'));else if(!alternative)users._optionalHome.after(label);users.required=!area.hidden&&(editor.operationOrigin||editor.data.amountOrigin)==='Estimado por usuarios';}
@@ -1601,7 +1608,7 @@ function syncOperationValue(){
  }catch(e){if($('operation-value-notice'))$('operation-value-notice').textContent=e.message;}
 }
 function applyOperationValue(d){
- if(d.kind!=='opportunity')return;
+ if(d.kind!=='opportunity')return;if(isCollaboration(d)){d.amount='';d.forecastCategory='Fuera de previsión';return;}
  // Resolve from saved provenance, not the read-only preview label.
  const source=d.amountOrigin;d.amountOrigin=editor.operationOrigin||editor.data.amountOrigin;
  if(editor.operationManual)d.amountOrigin='Estimado manual';
@@ -1616,6 +1623,7 @@ function applyOperationValue(d){
 }
 
 function validateOpportunityForecast(d){
+ if(isCollaboration(d)){d.forecastCategory='Fuera de previsión';return;}
  if(!value(d.amount)||!Number.isFinite(Number(d.amount))||Number(d.amount)<=0)throw Error('Indica un valor de la oportunidad mayor que cero, calculado por usuarios o introducido manualmente.');
  if(!['EUR','USD','GBP','MXN','CLP','BRL','COP','PEN'].includes(d.currency))throw Error('Selecciona la moneda de la oportunidad.');
  if(d.stage==='Cierre ganado')d.forecastCategory='Confirmada';else if(['Cierre perdido','En pausa'].includes(d.stage))d.forecastCategory='Fuera de previsión';
@@ -1625,6 +1633,7 @@ function validateOpportunityForecast(d){
 }
 
 function forecastCategoryFor(d){
+ if(isCollaboration(d))return 'Fuera de previsión';
  if(['Cierre perdido','En pausa'].includes(d.stage)||d.kind==='license'&&d.licenseStatus==='Finalizada')return 'Fuera de previsión';
  if(d.stage==='Cierre ganado'||d.kind==='license'&&(['Renovado','Renovada'].includes(d.licenseStatus)||d.renewalStage==='Cierre ganado'))return 'Confirmada';
  const cat=d.kind==='license'?d.renewalForecastCategory:d.forecastCategory;
