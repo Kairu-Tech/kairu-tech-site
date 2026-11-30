@@ -211,14 +211,26 @@ function filtered(){
   const normalize=s=>String(s??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
   return scoped().filter(d=>pipelineMatches(d)&&filterFields.every(([k])=>!filters[k]||d[k]===filters[k])&&(!query||normalize([d.name,d.organisation,d.contact,d.next,d.sector,d.entityType,d.department,d.municipality,d.marketSector,d.channelPartner,commercialOwner(d).commercialOwnerName].join(' ')).includes(normalize(query))));
 }
+let pipelineFiltersOpen=false;
+const mainPipelineFilters=['project','stage','forecastCategory'];
+function pipelineFilterTags(){
+ return filterFields.filter(([k])=>filters[k]).map(([k,l])=>button('remove-filter',esc(l)+': '+esc(k==='forecastCategory'?forecastCategoryLabel(filters[k]):k==='commercialMonth'?monthLabel(filters[k]):filters[k])+' ×','data-key="'+k+'" aria-label="'+esc('Quitar filtro '+l)+'"','filter-tag')).join('')+(query?button('remove-filter','Buscar: '+esc(query)+' ×','data-key="query"','filter-tag'):'');
+}
+function syncPipelineFilterControls(){
+ if($('pipeline-filter-tags'))$('pipeline-filter-tags').innerHTML=pipelineFilterTags();
+ const n=filterFields.filter(([k])=>!mainPipelineFilters.includes(k)&&filters[k]).length;
+ if($('more-pipeline-filters'))$('more-pipeline-filters').textContent='Más filtros'+(n?' ('+n+')':'');
+}
 function pipeline(){
   const all=scoped(),scope=all.filter(d=>pipelineMatches(d)),title=view==='project'?project:'Pipeline comercial';
   const specialized=view==='project'&&subsets[project];
-  const filter=filterFields.filter(([k])=>view!=='project'||k!=='project').map(([k,l])=>'<label>'+l+'<select data-filter="'+k+'">'+opts([...new Set(scope.map(d=>d[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(v=>k==='commercialMonth'?[v,monthLabel(v)]:k==='forecastCategory'?[v,forecastCategoryLabel(v)]:v),filters[k],'Todos')+'</select></label>').join('');
+  const available=filterFields.filter(([k])=>view!=='project'||k!=='project');
+  const field=([k,l])=>'<label>'+l+'<select data-filter="'+k+'">'+opts([...new Set(scope.map(d=>d[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(v=>k==='commercialMonth'?[v,monthLabel(v)]:k==='forecastCategory'?[v,forecastCategoryLabel(v)]:v),filters[k],'Todos')+'</select></label>';
+  const basic=mainPipelineFilters.map(k=>available.find(f=>f[0]===k)).filter(Boolean).map(field).join(''),extra=available.filter(([k])=>!mainPipelineFilters.includes(k)).map(field).join(''),extraCount=available.filter(([k])=>!mainPipelineFilters.includes(k)&&filters[k]).length;
   return head(title,view==='project'?'Oportunidades y seguimiento del proyecto.':'Prospección, cierre, renovación y seguimiento en una sola vista.')+
     (specialized?'<div class="chips">'+specialized.map(([k,l])=>button('subset',l,'data-key="'+k+'"',k===subset?'selected':'')).join('')+'</div>':'')+
     '<div class="chips">'+[['open','Abiertas'],['closed','Cerradas'],['paused','En pausa'],['all','Todas']].map(([bucket,label])=>button('pipeline-bucket',label+' ('+all.filter(d=>pipelineMatches(d,bucket)).length+')','data-key="'+bucket+'"',pipelineBucket===bucket?'selected':'')).join('')+'</div>'+
-    '<div class="card"><div class="filters"><label class="filter-search">Buscar<input type="search" id="query" value="'+esc(query)+'" placeholder="Cuenta, contacto o próximo paso"></label>'+filter+'</div>'+
+    '<div class="card"><div class="filters pipeline-main-filters"><label class="filter-search">Buscar<input type="search" id="query" value="'+esc(query)+'" placeholder="Cuenta, contacto o próximo paso"></label>'+basic+button('more-pipeline-filters','Más filtros'+(extraCount?' ('+extraCount+')':''),'id="more-pipeline-filters" aria-controls="pipeline-extra-filters" aria-expanded="'+pipelineFiltersOpen+'"')+'</div><div id="pipeline-extra-filters" class="filters pipeline-extra-filters"'+(pipelineFiltersOpen?'':' hidden')+'>'+extra+'</div><div id="pipeline-filter-tags" class="chips filter-tags">'+pipelineFilterTags()+'</div>'+
     '<div class="chips">'+button('layout','Lista','data-key="list"',layout==='list'?'selected':'')+button('layout','Por etapa','data-key="board"',layout==='board'?'selected':'')+button('clear','Limpiar filtros')+'</div><div id="results">'+resultTable()+'</div></div>';
 }
 function resultTable(){
@@ -624,7 +636,7 @@ document.addEventListener('input',e=>{
 
   if(e.target.name==='entityType'&&e.target.closest('#editor'))updateMunicipalAccountName();
   if(e.target.id==='customer-query'){customerQuery=e.target.value;$('customer-results').innerHTML=customerResults();}
-  if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();}
+  if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
 });
 document.addEventListener('change',e=>{
   if(e.target.matches('[data-department-choice]')){
@@ -697,7 +709,7 @@ document.addEventListener('change',e=>{
     const form=el.closest('form');
     form.elements.clientId.parentElement.outerHTML=formField(licenseFields.find(([k])=>k==='clientId'),{project:el.value});syncLicenseAccount();
   }
-  if(el.dataset.filter){filters[el.dataset.filter]=el.value;$('results').innerHTML=resultTable();}
+  if(el.dataset.filter){filters[el.dataset.filter]=el.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
   if(el.id==='quarter'){fQuarter=el.value;render();}
   if(el.id==='forecast-project'){fProject=el.value;render();}
   if(editor?.data.kind==='goal'&&el.closest('#editor')&&['project','quarter'].includes(el.name)){
@@ -715,6 +727,8 @@ document.addEventListener('click',async e=>{
   if(action==='subset'){subset=key;filters={};query='';render();}
   if(action==='layout'){layout=key;render();}
   if(action==='pipeline-bucket'&&['open','closed','paused','all'].includes(key)){pipelineBucket=key;delete filters.stage;render();}
+  if(action==='more-pipeline-filters'){pipelineFiltersOpen=!pipelineFiltersOpen;$('pipeline-extra-filters').hidden=!pipelineFiltersOpen;el.setAttribute('aria-expanded',String(pipelineFiltersOpen));}
+  if(action==='remove-filter'){if(key==='query'){query='';$('query').value='';}else{delete filters[key];const select=document.querySelector('[data-filter="'+key+'"]');if(select)select.value='';}$('results').innerHTML=resultTable();syncPipelineFilterControls();}
   if(action==='clear'){filters={};query='';render();}
   if(action==='reload')await load();
   if(action==='account-refresh-users'){el.disabled=true;await load();if(el.isConnected)el.disabled=false;toast(error||'Usuarios actualizados desde las licencias');}
