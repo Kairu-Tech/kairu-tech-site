@@ -567,13 +567,13 @@ document.addEventListener('submit',async e=>{
   const submit=e.target.querySelector('[type=submit]');submit.disabled=true;
   try {
     if(d.kind==='client'){applyAccountFunding(d,form);applyPotential(d);applyGrowth(d);}
-    if(d.kind==='opportunity'){if(isCollaboration(data)&&!isCollaboration(d))throw Error('Crea una nueva oportunidad de venta para conservar el seguimiento de esta colaboración.');if(isCollaboration(d)){const a=get(d.accountId)?.data;if(d.accountId&&(!isPartnerAccount(a)||a.project!==d.project))throw Error('Revisa la cuenta colaboradora vinculada.');if(!d.collaborationCompany||!d.country)throw Error('Indica el nombre de la empresa y el país.');d.municipalityNotApplicable=true;if(data.closedAccountId)throw Error('Una venta vinculada a licencia no se puede convertir en colaboración.');}if(d.sourcePartnerId){const partner=get(d.sourcePartnerId)?.data;if(!isPartnerAccount(partner)||partner.project!==d.project)throw Error('Selecciona un partner o proveedor del mismo proyecto.');if(accountRole(partner)==='Partner / distribuidor'){d.channelType='Partner / distribuidor';d.channelPartner=partner.name;}}for(const k of ['partnerCommission','projectNet'])if(d[k]&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0))throw Error('Revisa los importes del partner.');applyPotential(d);applyOperationValue(d);applyGrowth(d);if(d.offering==='Renovación')throw Error('Gestiona la renovación desde la licencia existente de la cuenta.');validateOpportunityForecast(d);}
+    if(d.kind==='opportunity'){if(isCollaboration(d)){d.name=d.name||'Colaboración con '+d.collaborationCompany;d.channelType='Venta directa';d.channelPartner='';}if(isCollaboration(data)&&!isCollaboration(d))throw Error('Crea una nueva oportunidad de venta para conservar el seguimiento de esta colaboración.');if(isCollaboration(d)){const a=get(d.accountId)?.data;if(d.accountId&&(!isPartnerAccount(a)||a.project!==d.project))throw Error('Revisa la cuenta colaboradora vinculada.');if(!d.collaborationCompany||!d.country)throw Error('Indica el nombre de la empresa y el país.');d.municipalityNotApplicable=true;if(data.closedAccountId)throw Error('Una venta vinculada a licencia no se puede convertir en colaboración.');}if(!isCollaboration(d)&&d.sourcePartnerId){const partner=get(d.sourcePartnerId)?.data;if(!isPartnerAccount(partner)||partner.project!==d.project)throw Error('Selecciona un partner o proveedor del mismo proyecto.');if(accountRole(partner)==='Partner / distribuidor'){d.channelType='Partner / distribuidor';d.channelPartner=partner.name;}}for(const k of ['partnerCommission','projectNet'])if(!isCollaboration(d)&&d[k]&&(!Number.isFinite(Number(d[k]))||Number(d[k])<0))throw Error('Revisa los importes del partner.');applyPotential(d);applyOperationValue(d);applyGrowth(d);if(!isCollaboration(d)&&d.offering==='Renovación')throw Error('Gestiona la renovación desde la licencia existente de la cuenta.');validateOpportunityForecast(d);}
     if(['client','opportunity'].includes(d.kind)){
       d.municipalityNotApplicable=isCollaboration(d)||form.has('municipalityNotApplicable');
       if(d.country==='España'&&!d.municipalityNotApplicable&&!d.municipalityCode)throw Error('Selecciona el municipio o marca No corresponde si la cuenta no es municipal.');
       const typed=e.target.elements.municipalitySearch?.value.trim();
-      if(typed&&!municipalityMatch(typed))throw Error('Selecciona un municipio de las sugerencias o deja el buscador vacío.');
-      if(typed&&municipalityMatch(typed)?.[0]!==d.municipalityCode)throw Error('Selecciona el municipio para completar su ubicación.');
+      if(!isCollaboration(d)&&typed&&!municipalityMatch(typed))throw Error('Selecciona un municipio de las sugerencias o deja el buscador vacío.');
+      if(!isCollaboration(d)&&typed&&municipalityMatch(typed)?.[0]!==d.municipalityCode)throw Error('Selecciona el municipio para completar su ubicación.');
       if(d.municipalityCode){const m=municipalityByCode(d.municipalityCode);if(!m)throw Error('El municipio seleccionado no está en el catálogo.');[d.municipality,d.province,d.autonomousCommunity]=m.slice(1);}
       if(d.kind==='client'&&d.entityType==='Ayuntamiento'&&d.municipalityCode&&entries('client').some(r=>r.data.id!==d.id&&r.data.project===d.project&&r.data.entityType==='Ayuntamiento'&&r.data.municipalityCode===d.municipalityCode))throw Error('Este Ayuntamiento ya tiene una cuenta en el proyecto. Abre esa cuenta para añadir el departamento o la ampliación.');
       if(!channelTypes.includes(d.channelType))throw Error('Selecciona el canal comercial.');
@@ -583,7 +583,7 @@ document.addEventListener('submit',async e=>{
         if(!d.channelPartner)throw Error('Indica el distribuidor o colaborador.');
       }
     }
-    if(['opportunity','license'].includes(d.kind)){
+    if(['opportunity','license'].includes(d.kind)&&!isCollaboration(d)){
       for(const [status,date] of [['paymentStatus','paymentDate'],...(d.kind==='license'?[['renewalPaymentStatus','renewalPaymentDate']]:[])]){
         if(d[status]==='Pagado'&&!d[date])throw Error('Indica la fecha de cobro para marcar Pagado.');
         if(d[status]!=='Pagado'&&d[date])throw Error('Marca Pagado o borra la fecha de cobro.');
@@ -648,6 +648,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
 });
 document.addEventListener('change',e=>{
+  if(e.target.closest('#editor')&&e.target.form?.elements.opportunityPurpose?.value==='collaboration')queueMicrotask(syncCollaborationForm);
+
   if(e.target.name==='opportunityPurpose'){syncCollaborationForm();if(e.target.value!=='collaboration')syncOperationValue();}
 
   if(e.target.closest('#editor')&&['accountRole','project'].includes(e.target.name))queueMicrotask(syncPartnerAccount);
@@ -872,7 +874,41 @@ function licenseTiming(d){
   if(days<=90)return {key:'90',label:'Vence en '+days+' días',color:''};
   return {key:'later',label:'En plazo según fechas',color:'green'};
 }
-function syncCollaborationForm(){const f=$('editor');if(!f||editor?.data.kind!=='opportunity')return;const collaboration=f.elements.opportunityPurpose?.value==='collaboration';for(const option of f.elements.stage?.options||[])option.textContent=collaboration?collaborationStageLabel(option.value):option.value;for(const section of f.querySelectorAll('#operation-area,#non-zentynel-value,#potential-area')){const group=section.closest('section');if(group)group.hidden=collaboration;}for(const name of ['amount','currency','forecastCategory','closeDate','operationUsers','budgetAmount','confirmedAmount','paymentDate','partnerCommission','projectNet'])if(f.elements[name]){const field=f.elements[name];if(!Object.hasOwn(field.dataset,'saleRequired'))field.dataset.saleRequired=String(field.required);field.required=collaboration?false:field.dataset.saleRequired==='true';}const forecast=f.elements.forecastCategory?.closest('section');if(forecast)forecast.hidden=collaboration;if(f.elements.accountId){f.elements.accountId.required=false;f.elements.accountId.closest('label').hidden=collaboration;}const company=f.elements.collaborationCompany;if(company){company.closest('label').hidden=!collaboration;company.required=collaboration;if(collaboration&&f.elements.accountId.value){const linked=get(f.elements.accountId.value)?.data;company.value=linked?.name||editor.data.collaborationCompany||'';company.readOnly=true;}else company.readOnly=false;}if(f.elements.country)f.elements.country.required=collaboration;if(collaboration&&f.elements.municipalityNotApplicable){f.elements.municipalityNotApplicable.checked=true;syncMunicipalityVisibility();}const label=f.elements.accountId?.closest('label');if(label&&label.firstChild.nodeType===3)label.firstChild.textContent=collaboration?'Empresa colaboradora':'Cuenta vinculada';for(const title of ['Presupuesto y cálculo','Cobro'])for(const section of f.querySelectorAll('#opportunity-more>section'))if(section.querySelector('h3')?.textContent===title)section.hidden=collaboration;if(collaboration&&f.elements.forecastCategory)f.elements.forecastCategory.value='Fuera de previsión';syncSaleClose();}
+function syncCollaborationForm(){
+ const f=$('editor');if(!f||editor?.data.kind!=='opportunity')return;
+ const collaboration=f.elements.opportunityPurpose?.value==='collaboration',was=f.dataset.collaborationMode==='true';
+ if(!collaboration&&f._collaborationChannel){for(const {label,hidden} of Object.values(f._collaborationChannel))if(hidden.isConnected)hidden.replaceWith(label);f._collaborationChannel=null;}
+ const essential=new Set(['opportunityPurpose','collaborationCompany','project','country','stage','priority','next','nextDate','reason','notes','need','proposal','risk','relevantDate','objections','meetings','demos','emails','source','commercialOwnerName','commercialOwnerEmail','commercialOwnerPhone','responseStatus']);
+ const required=new Set(['collaborationCompany','project','country','stage']);
+ const company=f.elements.collaborationCompany;
+ if(company){company.closest('label').hidden=!collaboration;if(collaboration&&f.elements.accountId.value){company.value=get(f.elements.accountId.value)?.data.name||editor.data.collaborationCompany||'';company.readOnly=true;}else company.readOnly=false;}
+ for(const field of f.querySelectorAll('input,select,textarea')){
+  const contact=Boolean(field.closest('.contact-edit-row'));
+  if(collaboration){
+   if(!Object.hasOwn(field.dataset,'collaborationRequired'))field.dataset.collaborationRequired=String(field.required);
+   field.required=required.has(field.name);
+   const label=field.closest('label');if(label&&!contact&&field.type!=='hidden'){
+    if(!Object.hasOwn(label.dataset,'collaborationHidden'))label.dataset.collaborationHidden=String(label.hidden);
+    label.hidden=!essential.has(field.name);
+   }
+  }else if(was){
+   if(Object.hasOwn(field.dataset,'collaborationRequired')){field.required=field.dataset.collaborationRequired==='true';delete field.dataset.collaborationRequired;}
+   const label=field.closest('label');if(label&&Object.hasOwn(label.dataset,'collaborationHidden')){label.hidden=label.dataset.collaborationHidden==='true';delete label.dataset.collaborationHidden;}
+  }
+ }
+ for(const node of f.querySelectorAll('.department-field,#municipality-selector,#municipality-name-suggestion')){if(collaboration){if(!Object.hasOwn(node.dataset,'collaborationHidden'))node.dataset.collaborationHidden=String(node.hidden);node.hidden=true;}else if(was&&Object.hasOwn(node.dataset,'collaborationHidden')){node.hidden=node.dataset.collaborationHidden==='true';delete node.dataset.collaborationHidden;}}
+ for(const section of f.querySelectorAll('#opportunity-main section,#opportunity-more>section')){
+  if(collaboration){if(!Object.hasOwn(section.dataset,'collaborationHidden'))section.dataset.collaborationHidden=String(section.hidden);section.hidden=![...section.querySelectorAll('input,select,textarea')].some(field=>essential.has(field.name)||field.closest('.contact-edit-row'));}
+  else if(was&&Object.hasOwn(section.dataset,'collaborationHidden')){section.hidden=section.dataset.collaborationHidden==='true';delete section.dataset.collaborationHidden;}
+ }
+ const identity=$('identity-fields')?.parentElement.querySelector('h3');if(identity)identity.textContent=collaboration?'Empresa y contactos':'Cliente y contacto';
+ for(const option of f.elements.stage?.options||[])option.textContent=collaboration?collaborationStageLabel(option.value):option.value;
+ if(collaboration&&f.elements.forecastCategory)f.elements.forecastCategory.value='Fuera de previsión';
+ if(company){company.closest('label').hidden=!collaboration;company.required=collaboration;}
+ if(collaboration){f._collaborationChannel||={};for(const name of ['channelType','channelPartner']){const field=f.elements[name],label=field?.closest('label');if(label){const hidden=document.createElement('input');hidden.type='hidden';hidden.name=name;hidden.value=field.value;f._collaborationChannel[name]={label,hidden};label.replaceWith(hidden);}if(f.elements[name])f.elements[name].required=false;}}
+ f.dataset.collaborationMode=String(collaboration);syncSaleClose();
+}
+
 let partnerCountry='',partnerState='';
 function partnerMatches(d,a){const source=d.kind==='license'?(get(d.clientId)?.data||d):d;return d.project===a.project&&(source.sourcePartnerId===a.id||(!source.sourcePartnerId&&accountRole(a)==='Partner / distribuidor'&&channelDetails(d).channelType==='Partner / distribuidor'&&normalizePartnerName(canonicalPartner(channelDetails(d).channelPartner))===normalizePartnerName(canonicalPartner(a.name))));}
 function partnerDeals(a){return [...entries('opportunity').map(r=>r.data),...renewalOpportunities()].filter(d=>!isCollaboration(d)&&partnerMatches(d,a));}
@@ -1470,6 +1506,7 @@ function municipalitySuggestions(input){
 }
 function syncMunicipalityVisibility(){
  const f=$('editor'),el=$('municipality-selector'),top=$('identity-fields')||$('required-fields');if(!f||!el||!top)return;
+ if(f.elements.opportunityPurpose?.value==='collaboration'){el.hidden=true;f.elements.municipalitySearch.required=false;return;}
  const eligible=f.elements.country?.value==='España';
  if(!el._homeSection)el._homeSection=el.closest('details');
  if(el._homeSection)el._homeSection.hidden=true;
