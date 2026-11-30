@@ -7,7 +7,7 @@ const stages=['Prospección','Contacto inicial','Cualificación','Reunión / dem
 const channelTypes=['Venta directa','Partner / distribuidor'];
 const accountRoles=['Cliente final','Partner / distribuidor','Proveedor','Por clasificar'];
 const marketSectors=['Público','Privado','Mixto','Por clasificar'];
-const entityTypes=['Ayuntamiento','Diputación','Comunidad autónoma','Cabildo / Consell','Ministerio / Administración del Estado','Administración pública','Empresa pública','Empresa privada','Universidad / centro educativo','Centro sanitario','Asociación','Otro'];
+const entityTypes=['Ayuntamiento','Diputación','Comunidad autónoma','Cabildo / Consell','Ministerio / Administración del Estado','Administración pública','Empresa pública','Empresa privada','Centro educativo','Universidad','Universidad / centro educativo','Centro sanitario','Asociación','Otro'];
 const legacyCollectives=['Policía local','Policía nacional','Guardia Civil','Bomberos','Protección Civil','Emergencias','Agentes medioambientales','Transporte público','Sanidad','Universidad / educación','Empresa de uniformidad','Industria','Seguridad privada'];
 function classification(d){
   const source=d.kind==='license'?(get(d.clientId)?.data||{}):d;
@@ -65,7 +65,7 @@ const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
   Flowity:[['','Todas'],['dip','Diputaciones'],['road','Carreteras']]
 };
-const departmentOptions=['Policía Local','Policía Nacional','Guardia Civil','Bomberos','Protección Civil','Emergencias','Agentes medioambientales','Servicios municipales','Todo el Ayuntamiento'];
+const departmentOptions=['Policía Local','Policía Nacional','Guardia Civil','Bomberos','Protección Civil','Emergencias','Agentes medioambientales','Servicios municipales','Administración','Compras','Todo el Ayuntamiento'];
 const locationFields=[['municipalityCode','Municipio de España','municipality'],['municipality','Municipio'],['province','Provincia'],['autonomousCommunity','Comunidad autónoma']];
 const paymentFields=[['paymentStatus','Estado de cobro',['Por confirmar','Pendiente de pago','Pagado']],['paymentDate','Fecha de cobro','date'],['invoiceReference','Referencia de factura'],['payer','Pagador']];
 const offeringsByProject={Zentynel:['Licencia inicial','Piloto','Ampliación de usuarios','Incorporación de otro departamento','Renovación','Servicio adicional'],Flowity:['Piloto','Monitorización de carreteras','Monitorización de redes de agua','Ampliación del servicio','Renovación','Otro servicio'],Metadology:['Diagnóstico inicial','Piloto','Proyecto de implantación','Ampliación del servicio','Renovación','Otro servicio']};
@@ -286,6 +286,7 @@ function formField([key,label,typ='text',required=false],data){
     const current=data.department||'',custom=Boolean(current&&!departmentOptions.includes(current)),other=current==='Otros';
     return '<div class="department-field" data-custom-department="'+esc(custom&&!other?current:'')+'"><label>'+esc(label)+'<select data-department-choice>'+opts([...departmentOptions,'Otros'],custom?'Otros':current,'Seleccionar')+'</select></label><label data-department-detail'+(custom?'':' hidden')+'>Especificar departamento<input name="department" value="'+esc(other?'':current)+'" placeholder="Ej. Policía Portuaria"'+(custom?' required':'')+'></label></div>';
   }
+  if(key==='sector')return '<label>Actividad / sector<input name="sector" list="activity-options" value="'+esc(data.sector||'')+'" placeholder="Ej. Educación"><datalist id="activity-options">'+[...new Set(['Educación',...rows.map(r=>r.data.sector).filter(Boolean)])].map(v=>'<option value="'+esc(v)+'"></option>').join('')+'</datalist></label>';
   if(typ==='contacts')return contactsEditor(readContacts(data));
   if(key==='payerName')return '<label>Nombre de otra entidad<input name="payerName" value="'+esc(data.payerName||'')+'"'+(data.payerType==='Otra entidad'?'':' disabled')+'></label>';
   if(typ==='partner'){
@@ -334,7 +335,7 @@ function applyAccountFunding(d,form){
 function accountEditorFields(d,all){
  const used=new Set(),render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(f=>f&&!used.has(f[0])).map(f=>{used.add(f[0]);const names={potentialAnnual:'Potencial total anual · EUR sin IVA',potentialCoveredUsers:'Usuarios contratados',potentialUsers:'Usuarios potenciales totales',growthUsers:'Ampliación posible · usuarios',growthAnnual:'Ampliación anual estimada · EUR sin IVA'};return formField(names[f[0]]?[f[0],names[f[0]],...f.slice(2)]:f,d);}).join('');
  let html='<div id="opportunity-main"><div id="required-fields">';
- html+=recordBlock('Identificación',render(['project','country','marketSector','entityType','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner']),'identity-fields');
+ html+=recordBlock('Identificación',render(['project','country','marketSector','entityType','sector','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner']),'identity-fields');
  html+=recordBlock('Contactos',render(['contacts']));
  html+='<section class="editor-section editor-primary" id="potential-area"'+(d.project==='Zentynel'?'':' hidden')+'><h3>Usuarios y potencial</h3>'+button('account-refresh-users','Actualizar usuarios')+'<div class="fields">'+render(['potentialCoveredUsers','potentialUsers','potentialAnnual','growthUsers','growthAnnual'])+accountFundingFields(d)+'</div><p id="potential-notice" class="sub" role="status"></p><p id="growth-notice" class="sub" role="status"></p></section>';
  html+=recordBlock('Seguimiento',render(['clientStatus','priority','next','nextDate','responseStatus']));
@@ -364,7 +365,7 @@ function opportunityEditorFields(d,all){
  const used=new Set();
  const render=keys=>keys.map(k=>all.find(f=>f[0]===k)).filter(Boolean).map(f=>{used.add(f[0]);const labels={operationUsers:'Usuarios de la venta actual',amount:'Importe de la venta sin IVA',potentialUsers:'Usuarios potenciales totales',potentialFirstYear:'Potencial total · primer año sin IVA'};return formField(labels[f[0]]?[f[0],labels[f[0]],...f.slice(2)]:f,d);}).join('');
  const block=(title,content,id='')=>'<section class="editor-section editor-primary"><h3>'+esc(title)+'</h3><div class="fields"'+(id?' id="'+id+'"':'')+'>'+content+'</div></section>';
- const identity=render(['accountId','project','country','marketSector','entityType','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner','contacts']);
+ const identity=render(['accountId','project','country','marketSector','entityType','sector','municipalityCode','municipality','province','autonomousCommunity','name','accountRole','department','channelType','channelPartner','contacts']);
  const current=render(['offering','forecastBasis','operationUsers','amount','currency']);
  const potential=render(['potentialUsers','potentialFirstYear','potentialCoveredUsers','growthUsers','growthAnnual']);
  let html='<div id="opportunity-main"><div id="required-fields">'+block('Cliente y contacto',identity,'identity-fields');
@@ -372,7 +373,7 @@ function opportunityEditorFields(d,all){
  html+=block('Estado y próximo paso',render(['stage','priority','next','nextDate']));
  html+=block('Previsión de cierre',render(['forecastCategory','closeDate']))+'</div></div>';
  html+='<div id="opportunity-more" hidden><p class="sub">Pulsa Guardar cambios para guardar todo.</p>';
- html+=block('Origen y responsable',render(['source','type','commercialOwnerName','commercialOwnerEmail','commercialOwnerPhone','responseStatus','region','territory','sector','organisation']));
+ html+=block('Origen y responsable',render(['source','type','commercialOwnerName','commercialOwnerEmail','commercialOwnerPhone','responseStatus','region','territory','organisation']));
  html+=block('Presupuesto y cálculo',render(['quoteStatus','quoteReference','quoteDate','budgetAmount','confirmedAmount','amountOrigin','operationAnnual','operationFirstYear','operationBasis','operationTariffVersion','potentialAnnual','potentialTariffVersion','potentialBasis'])+button('potential-recalculate','Recalcular potencial con tarifa actual'));
  html+=block('Cobro',render(['paymentStatus','paymentDate','invoiceReference','payer']));
  html+=block('Notas y documentos',render(['need','proposal','risk','relevantDate','objections','notes','meetings','demos','emails']));
@@ -639,6 +640,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
 });
 document.addEventListener('change',e=>{
+  if(e.target.name==='entityType'&&e.target.closest('#editor')&&['Centro educativo','Universidad','Universidad / centro educativo'].includes(e.target.value)){const activity=e.target.form.elements.sector;if(activity&&!activity.value.trim())activity.value='Educación';}
+
   if(e.target.matches('[data-department-choice]')){
     const box=e.target.closest('.department-field'),input=box.querySelector('[name="department"]'),other=e.target.value==='Otros';
     if(other){input.value=box.dataset.customDepartment||'';}else{if(!box.querySelector('[data-department-detail]').hidden)box.dataset.customDepartment=input.value;input.value=e.target.value;}
@@ -654,7 +657,7 @@ document.addEventListener('change',e=>{
   if(el.closest('#editor')&&el.name==='closeLicense'){const l=get(el.value)?.data;if(l){for(const [key,value] of [['closeStart',l.startDate],['closeEnd',l.endDate],['closeUsers',l.users],['closeDepartment',l.department]])el.form.elements[key].value=value||'';}}
   if(el.closest('#editor')&&el.name==='accountId'){
     const f=el.form,a=get(el.value)?.data;
-    if(a){for(const key of ['country','marketSector','entityType','department','municipalityCode','municipality','province','autonomousCommunity','region','channelType','channelPartner','accountRole'])if(f.elements[key])f.elements[key].value=key==='marketSector'?classification(a).marketSector:key==='accountRole'?accountRole(a):key==='channelType'||key==='channelPartner'?channelDetails(a)[key]:a[key]||'';
+    if(a){for(const key of ['country','marketSector','entityType','sector','department','municipalityCode','municipality','province','autonomousCommunity','region','channelType','channelPartner','accountRole'])if(f.elements[key])f.elements[key].value=key==='marketSector'?classification(a).marketSector:key==='accountRole'?accountRole(a):key==='channelType'||key==='channelPartner'?channelDetails(a)[key]:a[key]||'';
       f.elements.municipalityNotApplicable.checked=a.municipalityNotApplicable===true;
       if(f.elements.municipalitySearch)f.elements.municipalitySearch.value=municipalityByCode(a.municipalityCode)?municipalityLabel(municipalityByCode(a.municipalityCode)):'';
       if(![...f.querySelectorAll('[data-contact]')].some(i=>i.value))$('contact-editor-list').innerHTML=(readContacts(a).length?readContacts(a):[{}]).map(contactEditorRow).join('');
@@ -1461,7 +1464,7 @@ function selectMunicipality(input){
 }
 function showExpansion(row){
  showEditor(null,'opportunity');const a=row.data;
- editor.data={...editor.data,project:a.project,accountId:a.id,name:'Ampliación · '+a.name,contacts:readContacts(a),municipalityNotApplicable:a.municipalityNotApplicable===true,type:'Ampliación',stage:'Prospección',department:'Todo el Ayuntamiento',marketSector:classification(a).marketSector,entityType:classification(a).entityType,country:a.country||'',...publicLocation(a),...channelDetails(a)};
+ editor.data={...editor.data,project:a.project,accountId:a.id,name:'Ampliación · '+a.name,contacts:readContacts(a),municipalityNotApplicable:a.municipalityNotApplicable===true,type:'Ampliación',stage:'Prospección',department:'Todo el Ayuntamiento',marketSector:classification(a).marketSector,entityType:classification(a).entityType,sector:classification(a).sector,country:a.country||'',...publicLocation(a),...channelDetails(a)};
  $('editor').innerHTML=editorFields(editor.data)+saleCloseFields(editor.data)+'<p class="sub">Se vincula a la misma cuenta. La licencia y compras anteriores conservan su alcance. Al ganar la ampliación, actualiza la licencia con motivo de cambio o añade una licencia adicional según el contrato.</p><p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar ampliación</button></div>';
  document.querySelector('.dialog-head h2').textContent='Ampliación · '+a.name;syncMunicipalityVisibility();syncPotential();syncOperationValue();syncSaleClose();syncGrowth();
 }
