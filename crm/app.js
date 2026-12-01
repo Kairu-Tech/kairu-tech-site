@@ -96,7 +96,7 @@ let pipelineBucket='open';
 let quickState=null,quickLinkVersion=null;
 const pipelineMatches=(d,bucket=pipelineBucket)=>bucket==='all'||(bucket==='closed'?['Cierre ganado','Cierre perdido'].includes(d.stage):bucket==='paused'?d.stage==='En pausa':active(d));
 let trashBatches=[],trashError='',trashBusy=false,trashGeneration=0;
-let lifecycle={projects:[],history:[]},showArchivedProjects=false;
+let lifecycle={projects:[],history:[]},showArchivedProjects=false,loadWarnings=[];
 const archivedProject=p=>lifecycle.projects.some(x=>x.name===p&&['Finalizado','No contratado'].includes(x.status));
 const visibleProject=p=>showArchivedProjects||!archivedProject(p);
 let arrivalDates=new Map();
@@ -158,7 +158,9 @@ async function api(path, options) {
   return {ok:true};
 }
 async function load() {
-  try {const [records,arrivals,state]=await Promise.all([api(''),crmConnection.request('rpc/crm_pipeline_arrivals'),crmConnection.request('rpc/crm_project_lifecycle')]);rows=records;lifecycle=state&&Array.isArray(state.projects)?state:{projects:[],history:[]};arrivalDates=new Map((Array.isArray(arrivals)?arrivals:[]).map(r=>[r.id,r.arrivedAt]));error='';}
+  const warnings=[];
+  const optional=async(path,number)=>{try{return await crmConnection.request(path);}catch(e){if(!['PGRST202','42883'].includes(e.code))throw e;warnings.push('Falta ejecutar la consulta '+number+' en Supabase. '+(number===31?'La gestión de estados de proyectos está pendiente.':'El orden por llegada está pendiente.'));return null;}};
+  try {const [records,arrivals,state]=await Promise.all([api(''),optional('rpc/crm_pipeline_arrivals',30),optional('rpc/crm_project_lifecycle',31)]);rows=records;if(state&&Array.isArray(state.projects))lifecycle=state;if(Array.isArray(arrivals))arrivalDates=new Map(arrivals.map(r=>[r.id,r.arrivedAt]));loadWarnings=warnings;error='';}
   catch(e){error=e.message;}
   if(editor?.data.kind==='client'&&$('editor')&&$('modal').open){syncPotential();syncGrowth();}
   if(view==='trash')await loadTrash();else render();
@@ -179,9 +181,10 @@ function render(){
   $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',view===v?'active':'')).join('')+'<a class="portal-admin-link" href="./portal/?manage=1">Accesos de clientes</a><div class="nav-label">Proyectos</div>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label>';
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===view)?.[2]||'Seguimiento comercial');
   $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,'project-management':projectManagement,quick:quickFollowup}[view]||home)();
+  if(!error&&loadWarnings.length)$('page').insertAdjacentHTML('afterbegin','<div class="card" role="status">'+loadWarnings.map(message=>'<p>'+esc(message)+'</p>').join('')+'</div>');
 }
 const lifecycleStatuses=['En evaluación','Activo','En pausa','Finalizado','No contratado'];
-function projectManagement(){return head('Gestionar proyectos','Archivar conserva fichas e historial. Reactivar no restablece accesos compartidos.')+lifecycle.projects.map(p=>{const pending=rows.filter(r=>r.data.project===p.name&&r.data.next&&r.data.nextDate&&!['Cierre ganado','Cierre perdido'].includes(r.data.stage)).length;return '<section class="card"><h2>'+esc(p.name)+' '+tag(p.status)+'</h2><form data-lifecycle-project="'+esc(p.id)+'" data-version="'+p.version+'"><div class="fields"><label>Estado<select name="status">'+opts(lifecycleStatuses,p.status)+'</select></label><label>Motivo del cambio<input name="reason"></label></div><p class="sub">'+pending+' seguimientos con fecha. Finalizado y No contratado: fuera de las vistas habituales y del correo diario; se retiran los accesos del portal. Las tareas se conservan.</p><button class="primary" type="submit">Guardar estado</button><p class="error" role="alert"></p></form></section>';}).join('')+'<details class="card"><summary>Historial de proyectos</summary>'+lifecycle.history.map(h=>'<p>'+esc((lifecycle.projects.find(p=>p.id===h.project_id)?.name||h.project_id)+' · '+h.previous_status+' → '+h.new_status+' · '+new Date(h.changed_at).toLocaleString('es-ES')+(h.reason?' · '+h.reason:''))+'</p>').join('')+'</details>';}
+function projectManagement(){if(!lifecycle.projects.length)return head('Gestionar proyectos','Ejecuta la consulta 31 en Supabase y pulsa Actualizar. Tus fichas se conservan.');return head('Gestionar proyectos','Archivar conserva fichas e historial. Reactivar no restablece accesos compartidos.')+lifecycle.projects.map(p=>{const pending=rows.filter(r=>r.data.project===p.name&&r.data.next&&r.data.nextDate&&!['Cierre ganado','Cierre perdido'].includes(r.data.stage)).length;return '<section class="card"><h2>'+esc(p.name)+' '+tag(p.status)+'</h2><form data-lifecycle-project="'+esc(p.id)+'" data-version="'+p.version+'"><div class="fields"><label>Estado<select name="status">'+opts(lifecycleStatuses,p.status)+'</select></label><label>Motivo del cambio<input name="reason"></label></div><p class="sub">'+pending+' seguimientos con fecha. Finalizado y No contratado: fuera de las vistas habituales y del correo diario; se retiran los accesos del portal. Las tareas se conservan.</p><button class="primary" type="submit">Guardar estado</button><p class="error" role="alert"></p></form></section>';}).join('')+'<details class="card"><summary>Historial de proyectos</summary>'+lifecycle.history.map(h=>'<p>'+esc((lifecycle.projects.find(p=>p.id===h.project_id)?.name||h.project_id)+' · '+h.previous_status+' → '+h.new_status+' · '+new Date(h.changed_at).toLocaleString('es-ES')+(h.reason?' · '+h.reason:''))+'</p>').join('')+'</details>';}
 document.addEventListener('submit',async e=>{const f=e.target;if(!f.matches('[data-lifecycle-project]'))return;e.preventDefault();const button=f.querySelector('button');button.disabled=true;try{await crmConnection.request('rpc/crm_project_set_status',{method:'POST',body:JSON.stringify({p_project:f.dataset.lifecycleProject,p_status:f.elements.status.value,p_version:Number(f.dataset.version),p_reason:f.elements.reason.value})});await load();toast('Estado de proyecto guardado');}catch(error){f.querySelector('.error').textContent=error.message;button.disabled=false;}});
 function dashboardSection(key,title,count,content,description=''){
   const opened=expandedDashboardSections.has(key)?' open':'';
@@ -821,7 +824,7 @@ addEventListener('hashchange',route);
 addEventListener('crm-ready',()=>load());
 addEventListener('crm-locked',()=>{
   trashGeneration++;trashBatches=[];trashError='';trashBusy=false;
-  rows=[];lifecycle={projects:[],history:[]};arrivalDates.clear();showArchivedProjects=false;editor=null;operation=null;quickState=null;error='';
+  rows=[];loadWarnings=[];lifecycle={projects:[],history:[]};arrivalDates.clear();showArchivedProjects=false;editor=null;operation=null;quickState=null;error='';
   $('page').textContent='Inicia sesión para consultar el CRM.';
   $('modal-content').textContent='';
 });
