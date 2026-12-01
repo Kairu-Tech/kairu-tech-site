@@ -1,8 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const projects=['Zentynel','Flowity','Metadology'];
-const colors=['zentynel','flowity','metadology'];
+const projects=['Zentynel','Flowity','Metadology','Winessense'];
+const colors=['zentynel','flowity','metadology','winessense'];
 const stages=['Prospección','Contacto inicial','Cualificación','Reunión / demo','Propuesta','Negociación','Cierre ganado','Cierre perdido','Renovación','Seguimiento','En pausa'];
 const channelTypes=['Venta directa','Partner / distribuidor'];
 const accountRoles=['Cliente final','Partner / distribuidor','Proveedor','Por clasificar'];
@@ -64,7 +64,7 @@ const value=x=>x!==''&&x!=null;
 const active=d=>!['Cierre ganado','Cierre perdido','En pausa'].includes(d.stage);
 const hasAction=d=>!['Cierre perdido','En pausa'].includes(d.stage)&&d.next;
 const filterFields=[['project','Proyecto'],['opportunityPurpose','Objetivo'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['collaborationStatus','Colaboración'],['municipality','Municipio'],['province','Provincia'],['sector','Actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
-const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['team','♙','Equipo de proyectos'],['reviews','◷','Revisión semanal'],['trash','▤','Papelera']];
+const navItems=[['home','▦','Esta semana'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas y licencias'],['sales','€','Ventas y cobros'],['forecast','◴','Forecast trimestral'],['reviews','◷','Revisión semanal'],['project-management','⚙','Gestionar proyectos'],['trash','▤','Papelera']];
 const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
   Flowity:[['','Todas'],['dip','Diputaciones'],['road','Carreteras']]
@@ -96,8 +96,12 @@ let pipelineBucket='open';
 let quickState=null,quickLinkVersion=null;
 const pipelineMatches=(d,bucket=pipelineBucket)=>bucket==='all'||(bucket==='closed'?['Cierre ganado','Cierre perdido'].includes(d.stage):bucket==='paused'?d.stage==='En pausa':active(d));
 let trashBatches=[],trashError='',trashBusy=false,trashGeneration=0;
+let lifecycle={projects:[],history:[]},showArchivedProjects=false;
+const archivedProject=p=>lifecycle.projects.some(x=>x.name===p&&['Finalizado','No contratado'].includes(x.status));
+const visibleProject=p=>showArchivedProjects||!archivedProject(p);
+let arrivalDates=new Map();
 let rows=[],error='',view='home',project='',subset='',filters={},query='',layout='list',fQuarter=quarterFor(today()),fProject='',fChannel='',fPartner='',editor=null,toastTimer;
-const entries=kind=>rows.filter(x=>x.data.kind===kind);
+const entries=kind=>rows.filter(x=>x.data.kind===kind&&visibleProject(x.data.project));
 const opportunities=()=>[
   ...entries('opportunity').map(x=>({...x.data,forecastCategory:forecastCategoryFor(x.data),...publicLocation(x.data),...classification(x.data),accountRole:accountRole(x.data),...channelDetails(x.data),commercialMonth:(x.data.closeDate||'').slice(0,7)})),
   ...renewalOpportunities().map(d=>({...d,forecastCategory:forecastCategoryFor(d),...publicLocation(get(d.id)?.data||d)}))
@@ -113,10 +117,11 @@ const metric=(l,n,sub)=>'<div class="metric"><span class="label">'+esc(l)+'</spa
 const head=(title,detail,action='')=>'<div class="heading"><div><h1>'+esc(title)+'</h1><p>'+esc(detail)+'</p></div>'+action+'</div>';
 const cardHead=(title,detail='',action='')=>'<div class="card-head"><div><h2>'+esc(title)+'</h2>'+(detail?'<p class="sub">'+esc(detail)+'</p>':'')+'</div>'+action+'</div>';
 function opts(list,current,placeholder='') {
+  if(list===projects)list=list.filter(p=>visibleProject(p)||p===current);
   const options=list.map(x=>Array.isArray(x)?x:[x,x]);
   return (placeholder?'<option value="">'+esc(placeholder)+'</option>':'')+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(l)+'</option>').join('');
 }
-const projectIds={Zentynel:'zentynel',Flowity:'flowity',Metadology:'metadology'};
+const projectIds={Zentynel:'zentynel',Flowity:'flowity',Metadology:'metadology',Winessense:'winessense'};
 function fromDatabase(row) {
   const name=Object.keys(projectIds).find(key=>projectIds[key]===row.project_id)||'';
   return {record_id:row.id,version:row.version,timestamp:row.updated_at,reason:row.change_reason,
@@ -153,7 +158,7 @@ async function api(path, options) {
   return {ok:true};
 }
 async function load() {
-  try {rows=await api('');await loadTeam();error='';}
+  try {const [records,arrivals,state]=await Promise.all([api(''),crmConnection.request('rpc/crm_pipeline_arrivals'),crmConnection.request('rpc/crm_project_lifecycle')]);rows=records;lifecycle=state&&Array.isArray(state.projects)?state:{projects:[],history:[]};arrivalDates=new Map((Array.isArray(arrivals)?arrivals:[]).map(r=>[r.id,r.arrivedAt]));error='';}
   catch(e){error=e.message;}
   if(editor?.data.kind==='client'&&$('editor')&&$('modal').open){syncPotential();syncGrowth();}
   if(view==='trash')await loadTrash();else render();
@@ -171,10 +176,13 @@ function route(){
 }
 function jump(v,p=''){location.hash=v+(p?'/'+colors[projects.indexOf(p)]:'');}
 function render(){
-  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',view===v?'active':'')).join('')+'<a class="portal-admin-link" href="./portal/?manage=1">Accesos de clientes</a><div class="nav-label">Proyectos</div>'+projects.map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('');
+  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',view===v?'active':'')).join('')+'<a class="portal-admin-link" href="./portal/?manage=1">Accesos de clientes</a><div class="nav-label">Proyectos</div>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label>';
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===view)?.[2]||'Seguimiento comercial');
-  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,team,quick:quickFollowup}[view]||home)();
+  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,'project-management':projectManagement,quick:quickFollowup}[view]||home)();
 }
+const lifecycleStatuses=['En evaluación','Activo','En pausa','Finalizado','No contratado'];
+function projectManagement(){return head('Gestionar proyectos','Archivar conserva fichas e historial. Reactivar no restablece accesos compartidos.')+lifecycle.projects.map(p=>{const pending=rows.filter(r=>r.data.project===p.name&&r.data.next&&r.data.nextDate&&!['Cierre ganado','Cierre perdido'].includes(r.data.stage)).length;return '<section class="card"><h2>'+esc(p.name)+' '+tag(p.status)+'</h2><form data-lifecycle-project="'+esc(p.id)+'" data-version="'+p.version+'"><div class="fields"><label>Estado<select name="status">'+opts(lifecycleStatuses,p.status)+'</select></label><label>Motivo del cambio<input name="reason"></label></div><p class="sub">'+pending+' seguimientos con fecha. Finalizado y No contratado: fuera de las vistas habituales y del correo diario; se retiran los accesos del portal. Las tareas se conservan.</p><button class="primary" type="submit">Guardar estado</button><p class="error" role="alert"></p></form></section>';}).join('')+'<details class="card"><summary>Historial de proyectos</summary>'+lifecycle.history.map(h=>'<p>'+esc((lifecycle.projects.find(p=>p.id===h.project_id)?.name||h.project_id)+' · '+h.previous_status+' → '+h.new_status+' · '+new Date(h.changed_at).toLocaleString('es-ES')+(h.reason?' · '+h.reason:''))+'</p>').join('')+'</details>';}
+document.addEventListener('submit',async e=>{const f=e.target;if(!f.matches('[data-lifecycle-project]'))return;e.preventDefault();const button=f.querySelector('button');button.disabled=true;try{await crmConnection.request('rpc/crm_project_set_status',{method:'POST',body:JSON.stringify({p_project:f.dataset.lifecycleProject,p_status:f.elements.status.value,p_version:Number(f.dataset.version),p_reason:f.elements.reason.value})});await load();toast('Estado de proyecto guardado');}catch(error){f.querySelector('.error').textContent=error.message;button.disabled=false;}});
 function dashboardSection(key,title,count,content,description=''){
   const opened=expandedDashboardSections.has(key)?' open':'';
   const badge=count==null?'':'<span class="dashboard-count">'+esc(count)+'</span>';
@@ -238,7 +246,8 @@ function pipeline(){
     '<div class="chips">'+button('layout','Lista','data-key="list"',layout==='list'?'selected':'')+button('layout','Por etapa','data-key="board"',layout==='board'?'selected':'')+button('clear','Limpiar filtros')+'</div><div id="results">'+resultTable()+'</div></div>';
 }
 function resultTable(){
-  const data=filtered().sort((a,b)=>(priorities.indexOf(a.priority||'Por revisar')-priorities.indexOf(b.priority||'Por revisar'))||a.name.localeCompare(b.name,'es'));
+  const arrived=d=>{const time=Date.parse(arrivalDates.get(d.id)||get(d.id)?.data.createdAt||'');return Number.isFinite(time)?time:0;};
+  const data=filtered().sort((a,b)=>arrived(b)-arrived(a)||String(b.id).localeCompare(String(a.id)));
   if(!data.length)return blank('No hay oportunidades en esta vista. Puedes crear una desde el botón superior.');
   const count='<p class="sub">'+data.length+' '+(data.length===1?'oportunidad':'oportunidades')+'</p>';
   if(layout==='board')return count+'<div class="board">'+stages.filter(stage=>pipelineMatches({stage})).map(s=>'<section class="lane"><h3>'+esc(s)+' · '+data.filter(d=>d.stage===s).length+'</h3>'+data.filter(d=>d.stage===s).map(d=>openBtn(d,d.name)).join('')+'</section>').join('')+'</div>';
@@ -301,7 +310,7 @@ function formField([key,label,typ='text',required=false],data){
   }
   if(typ==='entity')return '<label>'+esc(label)+'<input name="'+key+'" list="entity-types" value="'+esc(data[key]||'')+'" placeholder="Selecciona o escribe otro"><datalist id="entity-types">'+knownEntityTypes(false).map(name=>'<option value="'+esc(name)+'"></option>').join('')+'</datalist></label>';
   const v=key==='accountRole'?accountRole(data):key==='marketSector'?classification(data).marketSector:key==='channelType'?channelDetails(data).channelType:data[key]??'', name=' name="'+key+'"'+(required?' required':'');
-  const list=typ==='client'?entries('client').map(r=>r.data).filter(d=>d.project===data.project||d.id===v).map(d=>[d.id,d.name]):Array.isArray(typ)?typ:typ==='country'?[...new Set([...countries,...opportunities().map(x=>x.country).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es')):typ==='region'?[...new Set([...regions,...opportunities().map(x=>x.region).filter(Boolean)])]:typ==='link'?opportunities().filter(d=>(d.project===data.project||d.id===v)&&(quarterFor(d.closeDate)===data.quarter||d.id===v)).map(d=>[d.id,d.name]):null;
+  const list=typ==='client'?entries('client').map(r=>r.data).filter(d=>d.project===data.project||d.id===v).map(d=>[d.id,d.name]):Array.isArray(typ)?(typ===projects?typ.filter(p=>visibleProject(p)||p===data.project):typ):typ==='country'?[...new Set([...countries,...opportunities().map(x=>x.country).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es')):typ==='region'?[...new Set([...regions,...opportunities().map(x=>x.region).filter(Boolean)])]:typ==='link'?opportunities().filter(d=>(d.project===data.project||d.id===v)&&(quarterFor(d.closeDate)===data.quarter||d.id===v)).map(d=>[d.id,d.name]):null;
   let control;
   if(list)control='<select'+name+'>'+opts(list,v,'Seleccionar')+'</select>';
   else if(typ==='textarea')control='<textarea'+name+'>'+esc(v)+'</textarea>';
@@ -648,6 +657,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='query'){query=e.target.value;$('results').innerHTML=resultTable();syncPipelineFilterControls();}
 });
 document.addEventListener('change',e=>{
+ if(e.target.id==='show-archived-projects'){showArchivedProjects=e.target.checked;if(view==='project'&&!visibleProject(project)){view='home';project='';}render();return;}
+
   if(e.target.closest('#editor')&&e.target.form?.elements.opportunityPurpose?.value==='collaboration')queueMicrotask(syncCollaborationForm);
 
   if(e.target.name==='opportunityPurpose'){syncCollaborationForm();if(e.target.value!=='collaboration')syncOperationValue();}
@@ -741,8 +752,6 @@ document.addEventListener('click',async e=>{
   if(!el)return;
   const {action,id,key,view:target,project:p,version}=el.dataset;
   const row=id?get(id):null;
-  if(action==='team-new')teamEditor(null,p);
-  if(action==='team-edit')teamEditor(teamRows.find(x=>x.id===id));
   if(action==='nav')jump(target);
   if(action==='project')jump('project',p);
   if(action==='subset'){subset=key;filters={};query='';render();}
@@ -812,7 +821,7 @@ addEventListener('hashchange',route);
 addEventListener('crm-ready',()=>load());
 addEventListener('crm-locked',()=>{
   trashGeneration++;trashBatches=[];trashError='';trashBusy=false;
-  rows=[];editor=null;operation=null;quickState=null;error='';
+  rows=[];lifecycle={projects:[],history:[]};arrivalDates.clear();showArchivedProjects=false;editor=null;operation=null;quickState=null;error='';
   $('page').textContent='Inicia sesión para consultar el CRM.';
   $('modal-content').textContent='';
 });
@@ -1171,7 +1180,6 @@ function followupItems(){
   const projected=new Set(sales.filter(d=>d.kind==='license').map(d=>d.id));
   return [
     ...sales.filter(active),
-    ...teamRows.filter(r=>r.data.status!=='Inactivo').map(r=>({...r.data,id:r.id,name:r.name,kind:'team',project:projects.find(p=>projectIds[p]===r.project_id)})),
     ...entries('client').map(r=>r.data).filter(d=>!['Baja','En pausa'].includes(d.clientStatus)),
     ...entries('license').map(r=>r.data).filter(d=>!projected.has(d.id)&&licenseTiming(d).key!=='closed')
   ].filter(d=>d.next||d.responseStatus==='Pendiente de respuesta');
@@ -1207,7 +1215,6 @@ function todayContactsPanel(){
   const body=data.map(d=>{
     const client=d.kind==='license'?get(d.clientId)?.data:d;
     const person=readContacts(client||{}).find(c=>c.name||c.email);
-    if(d.kind==='team')return '<tr><td>'+button('team-edit',esc(d.name),'data-id="'+esc(d.id)+'"','open')+'<div class="meta">'+esc(d.project+' · '+(d.email||''))+'</div></td><td>'+tag('Equipo del proyecto')+'</td><td>—</td><td>'+esc(d.next||'Solicitar respuesta')+'<div class="meta">'+esc(short(d.nextDate))+'</div></td><td>'+button('team-edit','Actualizar','data-id="'+esc(d.id)+'"')+'</td></tr>';
     const reason=d.responseStatus==='Pendiente de respuesta'?'Respuesta pendiente':d.kind==='license'?'Renovación':'Seguimiento';
     return '<tr><td>'+openBtn(d,d.name,person?[person.name,person.email,person.phone].filter(Boolean).join(' · '):d.project)+'</td>'+
       '<td>'+tag(reason,d.nextDate&&d.nextDate<today()?'warm':'neutral')+'</td>'+
@@ -1406,7 +1413,7 @@ let salesPeriod=quarterFor(today()),salesProject='',salesCurrency='EUR';
 function commercialLedger(){
   const list=[];
   for(const {data:d} of rows){
-    if(isCollaboration(d))continue;
+    if(!visibleProject(d.project)||isCollaboration(d))continue;
     if(d.kind==='opportunity')list.push({id:d.id,account:d.accountId||'',project:d.project,name:d.name,department:d.department||'',amount:d.amount,currency:d.currency||'EUR',status:d.stage==='Cierre ganado'?'Confirmado':['Cierre perdido','En pausa'].includes(d.stage)||d.quoteStatus==='Rechazado'?'Excluido':d.amountOrigin?.startsWith('Estimado')?'Estimado':'Presupuestado',date:d.closeDate||'',payment:d.paymentStatus||'Por confirmar',paidDate:d.paymentDate||'',invoice:d.invoiceReference||'',payer:d.payer||''});
     if(d.kind==='license'){
       // A period produced by renewal is already represented by the previous record's renewal.
@@ -1813,10 +1820,3 @@ async function trashRecord(row,buttonEl){
  }catch(error){toast(error.code==='PGRST202'?'Activa primero la consulta 23 en Supabase.':error.message);}
  finally{if(buttonEl.isConnected)buttonEl.disabled=false;}
 }
-
-let teamRows=[],teamError='';
-async function loadTeam(){try{teamRows=await crmConnection.request('crm_project_team?select=*&order=name');teamError='';}catch(e){teamRows=[];teamError=e.message;}}
-function team(){return head('Equipo de proyectos','Contactos internos, coordinación y próximos pasos.',button('team-new','＋ Nuevo contacto','','primary'))+(teamError?'<p class="error">'+esc(teamError)+'</p>':'')+projects.map(p=>{const list=teamRows.filter(r=>r.project_id===projectIds[p]);return '<section class="card">'+cardHead(p,list.length+' contactos',button('team-new','＋ Añadir','data-project="'+esc(p)+'"'))+(list.length?'<div class="scroll"><table><thead><tr><th>Nombre</th><th>Cargo / contacto</th><th>Próximo paso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>'+list.map(r=>'<tr><td>'+button('team-edit',esc(r.name),'data-id="'+esc(r.id)+'"','open')+'</td><td>'+esc(r.data.role||'')+'<div class="meta">'+esc([r.data.email,r.data.phone].filter(Boolean).join(' · '))+'</div></td><td>'+esc(r.data.next||'—')+'</td><td>'+esc(short(r.data.nextDate))+'</td><td>'+esc(r.data.status||'Activo')+'</td></tr>').join('')+'</tbody></table></div>':blank('Sin contactos todavía.'))+'</section>';}).join('');}
-function teamEditor(r,p){const d=r?.data||{};const selected=projects.find(k=>projectIds[k]===r?.project_id)||p||projects[0];const field=(k,l,t='text')=>'<label>'+esc(l)+'<input name="'+k+'" type="'+t+'" value="'+esc(d[k]||'')+'"></label>';const linked=Array.isArray(d.links)?d.links:[];const log=Array.isArray(d.log)?d.log:[];editor=null;$('modal-content').innerHTML='<header class="dialog-head"><h2>'+esc(r?.name||'Nuevo contacto del equipo')+'</h2>'+button('close','✕')+'</header><div class="dialog-body"><form id="team-form" data-id="'+esc(r?.id||'')+'"><div class="grid"><label>Nombre<input name="name" required value="'+esc(r?.name||'')+'"></label><label>Proyecto<select name="project" required>'+opts(projects,selected)+'</select></label>'+field('role','Cargo')+field('email','Email','email')+field('phone','Teléfono','tel')+field('responsibility','Área de responsabilidad')+field('nextDate','Fecha del seguimiento','date')+'<label>Estado<select name="status">'+opts(['Activo','Inactivo'],d.status||'Activo')+'</select></label><label>Respuesta<select name="responseStatus">'+opts(['No requiere respuesta','Pendiente de respuesta','Respondido'],d.responseStatus||'No requiere respuesta')+'</select></label></div><label>Próximo paso / tarea<textarea name="next">'+esc(d.next||'')+'</textarea></label><label>Notas<textarea name="notes">'+esc(d.notes||'')+'</textarea></label><label>Registrar comunicación<textarea name="communication" placeholder="Email, llamada, reunión…"></textarea></label><details><summary>Vincular oportunidades</summary><div id="team-links">'+entries('opportunity').filter(x=>x.data.project===selected).map(x=>'<label><input type="checkbox" name="links" value="'+esc(x.record_id)+'"'+(linked.includes(x.record_id)?' checked':'')+'> '+esc(x.data.name)+'</label>').join('')+'</div></details><details><summary>Historial de comunicaciones · '+log.length+'</summary>'+log.slice().reverse().map(x=>'<p>'+esc(x.date)+' · '+esc(x.text)+'</p>').join('')+'</details><p class="error" id="team-form-error"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar contacto</button></div></form></div>';if(!$('modal').open)$('modal').showModal();}
-document.addEventListener('change',e=>{if(e.target.matches('#team-form select[name="project"]')){$('team-links').innerHTML=entries('opportunity').filter(x=>x.data.project===e.target.value).map(x=>'<label><input type="checkbox" name="links" value="'+esc(x.record_id)+'"> '+esc(x.data.name)+'</label>').join('');}});
-document.addEventListener('submit',async e=>{if(e.target.id!=='team-form')return;e.preventDefault();const f=e.target,b=f.querySelector('button[type="submit"]');b.disabled=true;const v=new FormData(f),r=teamRows.find(x=>x.id===f.dataset.id),data=Object.fromEntries(v);delete data.name;delete data.project;delete data.communication;data.links=v.getAll('links');data.log=[...(r?.data.log||[])];if(String(v.get('communication')).trim())data.log.push({date:today(),text:String(v.get('communication')).trim()});try{const payload={name:String(v.get('name')).trim(),project_id:projectIds[v.get('project')],data,updated_at:new Date().toISOString()};if(!payload.name)throw Error('Indica el nombre.');await crmConnection.request('crm_project_team'+(r?'?id=eq.'+encodeURIComponent(r.id):''),{method:r?'PATCH':'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(payload)});$('modal').close();await load();toast('Contacto guardado');}catch(err){$('team-form-error').textContent=err.message;b.disabled=false;}});
