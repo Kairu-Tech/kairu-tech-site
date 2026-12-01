@@ -124,7 +124,7 @@
     managing?rpc('crm_portal_project_admin'):Promise.resolve(null),
     rpc('crm_portal_forecast',{p_quarter:requestedQuarter}).then(data=>({data,error:''})).catch(error=>({data:[],error:error.message})),
     rpc('crm_portal_potential').catch(()=>[]),
-    nextContext.owner?rpc('crm_project_lifecycle'):Promise.resolve(null)
+    nextContext.owner?rpc('crm_project_lifecycle').catch(e=>{if(['PGRST202','42883'].includes(e.code))return null;throw e;}):Promise.resolve(null)
    ]);
    if(ticket!==generation||!crmConnection.isSignedIn())return;
    if(requestedQuarter!==selectedQuarter)return;
