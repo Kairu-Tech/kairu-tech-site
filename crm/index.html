@@ -6,13 +6,13 @@
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://ypffaagjhrrgxsrxlluo.supabase.co; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="Panel privado de seguimiento comercial de KairuTech.">
-<link rel="stylesheet" href="./style.css?v=20261202-contact-status">
+<link rel="stylesheet" href="./style.css?v=20261204-froam-crm">
 <script defer src="./connection.js?v=20261202-contact-status"></script>
 <script defer src="./municipalities.js?v=20261202-contact-status"></script>
 <script defer src="./zentynel-pricing.js?v=20261202-contact-status"></script>
-<script defer src="./app.js?v=20261202-contact-status"></script>
+<script defer src="./app.js?v=20261204-froam-crm"></script>
 <script defer src="./vendor/exceljs.min.js?v=20261202-contact-status"></script>
-<script defer src="./import-core.js?v=20261202-contact-status"></script>
+<script defer src="./import-core.js?v=20261204-froam-crm"></script>
 <script defer src="./importer.js?v=20261202-contact-status"></script>
 </head>
 <body>
@@ -44,16 +44,21 @@
 <button type="submit" class="primary">Verificar</button>
 <button type="button" id="cancel-mfa">Cancelar y salir</button>
 </form></section>
-<div class="shell" hidden>
-<aside class="sidebar">
+<div class="shell crm-shell" hidden>
+<aside class="sidebar" id="crm-sidebar">
 <div class="brand"><svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.9l2.15 6.02h6.39l-5.17 3.76 1.98 6.02L12 15.01 6.65 18.7l1.98-6.02-5.17-3.76h6.39L12 2.9z"/></svg><div><span class="brand-word">Kairu <span class="brand-tech">Tech</span></span><small>Operaciones comerciales</small></div></div>
 <nav aria-label="Navegación principal" id="nav"></nav>
 <div class="profile"><span class="avatar">AB</span><div><strong>Alex Barrena</strong><small>Espacio privado</small></div></div>
 </aside>
 <main>
-<header class="top"><span id="breadcrumb">Seguimiento comercial</span><div class="top-actions"><button type="button" data-action="import">Importar Excel/CSV</button><button type="button" data-action="export">Exportar CSV</button><button type="button" data-action="logout">Salir</button><button type="button" data-action="global-find">Buscar</button><div class="create-wrap"><button id="create-toggle" type="button" class="primary" data-action="create-toggle" aria-expanded="false" aria-controls="create-menu">＋ Crear</button><div id="create-menu" class="create-menu" hidden><button type="button" data-action="new">Oportunidad</button><button type="button" data-action="new-client">Cuenta comercial</button><button type="button" data-action="directory-new">Contacto</button><button type="button" data-action="new-license">Licencia</button></div></div></div></header>
+<header class="top"><span id="breadcrumb">Seguimiento comercial</span><div class="top-actions" id="crm-top-actions"><button type="button" data-action="import">Importar Excel/CSV</button><button type="button" data-action="export">Exportar CSV</button><button type="button" data-action="logout">Salir</button><button type="button" data-action="global-find">Buscar</button><div class="create-wrap"><button id="create-toggle" type="button" class="primary" data-action="create-toggle" aria-expanded="false" aria-controls="create-menu">＋ Crear</button><div id="create-menu" class="create-menu" hidden><button type="button" data-action="new">Oportunidad</button><button type="button" data-action="new-client">Cuenta comercial</button><button type="button" data-action="directory-new">Contacto</button><button type="button" data-action="new-license">Licencia</button></div></div></div></header>
 <div id="page" class="page" aria-live="polite"><p>Cargando panel…</p></div>
 </main>
+<nav id="crm-mobile-dock" aria-label="Accesos rápidos del CRM">
+<button type="button" data-action="nav" data-view="home" id="crm-mobile-home"><span aria-hidden="true">⌂</span>Inicio</button>
+<button type="button" data-action="global-find"><span aria-hidden="true">⌕</span>Buscar</button>
+<button type="button" data-action="mobile-menu" id="crm-mobile-menu" aria-expanded="false" aria-controls="nav crm-top-actions"><span aria-hidden="true">☰</span>Menú</button>
+</nav>
 </div>
 <dialog id="modal" aria-label="Ficha comercial"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" hidden></div>

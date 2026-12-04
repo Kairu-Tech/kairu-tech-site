@@ -473,3 +473,162 @@ body[data-report-brand="zentynel"] .finance-primary .report-info{color:#acff45}
 
 .prospect-status{display:inline-block;font-size:.875rem;line-height:1.35;font-weight:600;padding:5px 9px;border-radius:20px;background:#eef2f7;color:#526174;white-space:nowrap}.prospect-status.conversation{background:#e8f7ed;color:#216b39}.prospect-status.waiting{background:#fff2db;color:#925513}.prospect-status.later{background:#eaf1ff;color:#2459a4}.prospect-status.blocked{background:#feecec;color:#a52a2a}#contact-interaction-dialog{padding:0;width:min(660px,96vw);max-height:92vh;overflow:auto;border-radius:18px}.interaction-dialog-head{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 12px}.interaction-dialog-head h2{margin:4px 0;font-size:1.5rem}.interaction-eyebrow{font-size:.875rem;color:var(--muted)}.interaction-close{border:0;font-size:1.6rem;background:transparent}.interaction-person{margin:0 24px 20px;display:flex;align-items:center;gap:12px;padding:14px;background:#f2f7ff;border:1px solid #dce8fa;border-radius:12px}.interaction-avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#dce9ff;color:#245bba;font-weight:700;flex-shrink:0}.interaction-person strong,.interaction-person span:not(.interaction-avatar),.interaction-person small{display:block}.interaction-person small{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}#contact-interaction-form{padding:0 24px}.interaction-type-options{border:0;padding:0;margin:0 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.interaction-type-options legend{font-weight:600;margin-bottom:10px}.interaction-type-options label{position:relative}.interaction-type-options input{position:absolute;opacity:0;width:1px;height:1px}.interaction-type-options span{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;background:white;cursor:pointer;font-size:.9rem}.interaction-type-options b{font-size:1.15rem;font-weight:500}.interaction-type-options input:checked+span{background:#edf4ff;border-color:#5284e9;color:#1d4ed8}.interaction-type-options input:focus-visible+span{outline:2px solid #2966ff;outline-offset:2px}.interaction-type-options input:disabled+span{opacity:.6;cursor:default}.interaction-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}.interaction-note{margin-bottom:16px}.interaction-next{background:#f6f9fe;border:1px solid #dce7f7;border-radius:12px;padding:14px}.interaction-next[hidden]{display:none}.interaction-next h3{margin:0 0 12px;font-size:1rem}.interaction-next-controls label{max-width:230px}.interaction-next-controls .chips{margin:12px 0 0}.interaction-next-controls button{font-size:.875rem;padding:8px 10px}.interaction-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 0;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);margin-top:16px}@media(max-width:540px){.interaction-dialog-head{padding:16px 16px 10px}.interaction-person{margin:0 16px 16px}#contact-interaction-form{padding:0 16px}.interaction-fields{grid-template-columns:1fr}.interaction-footer button{flex:1}.interaction-type-options span{padding:10px;font-size:.875rem}}
 .interaction-type-options{min-width:0}.interaction-person>div{min-width:0}.interaction-person strong,.interaction-person span{overflow-wrap:anywhere}
+
+/* Agrupación de la vista Prospectos; conserva el directorio individual. */
+.prospect-display { margin: .65rem 0 1rem; }
+.prospect-companies { display: grid; gap: .75rem; }
+.prospect-company { min-width: 0; border: 1px solid var(--line,#dbe4ec); border-radius: .75rem; padding: 1rem; }
+.prospect-company h3 { margin: 0; overflow-wrap: anywhere; }
+.prospect-company-head, .prospect-company-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .6rem 1rem; }
+.prospect-company-head p { margin: .25rem 0; }
+.prospect-company-dates { display: grid; gap: .15rem; font-size: .85rem; }
+.prospect-company-dates strong { display: inline-block; min-width: 8.5rem; }
+.prospect-company-actions { align-items: center; margin-top: .55rem; }
+.prospect-company-people { list-style: none; padding: 0; margin: .45rem 0 0; }
+.prospect-company-people li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .35rem; }
+.prospect-company-people li > span:first-child { flex: 1; min-width: 8rem; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .prospect-company { padding: .8rem; }
+  .prospect-company-actions > div { max-width: 100%; }
+  .prospect-company .contact-name-link { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Resumen de urgencia, solo visual: no altera selección ni exportación. */
+.prospect-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; margin:.55rem 0 1rem; }
+.prospect-timing-overdue { --due-bg:#fff0ef; --due-ink:#862722; --due-edge:#d86861; }
+.prospect-timing-today { --due-bg:#fff5dc; --due-ink:#755000; --due-edge:#b9811b; }
+.prospect-timing-scheduled { --due-bg:#ebf4ff; --due-ink:#174b81; --due-edge:#5282b5; }
+.prospect-timing-undated { --due-bg:#eef1f5; --due-ink:#3d4c61; --due-edge:#8091a6; }
+.prospect-metric,.prospect-timing-badge { background:var(--due-bg); color:var(--due-ink); }
+.prospect-metric { display:grid; gap:.3rem; padding:.62rem .72rem; border-inline-start:3px solid var(--due-edge); border-radius:.5rem; }
+.prospect-metric span { font-size:.78rem; font-weight:650; overflow-wrap:anywhere; }
+.prospect-metric strong { font-size:1.55rem; line-height:1.05; font-variant-numeric:tabular-nums; }
+.prospect-timing-badge { border-radius:999px; padding:.2rem .55rem; font-size:.78rem; font-weight:700; white-space:nowrap; }
+.prospect-company-dates { grid-template-columns:repeat(2,minmax(0,1fr)); margin:.6rem 0; padding:.55rem .65rem; background:var(--paper,#f4f7fb); border-radius:.45rem; }
+.prospect-company-dates strong { display:block; min-width:0; font-size:.77rem; }
+@media (max-width:600px) {
+  .prospect-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .prospect-company-actions .chips { width:100%; }
+}
+
+/* Los indicadores pueden usarse con ratón, tacto o teclado. */
+button.prospect-metric { justify-items:start; text-align:start; min-height:3.75rem; border:1px solid transparent; border-inline-start:3px solid var(--due-edge); }
+button.prospect-metric:hover,button.prospect-metric:focus-visible { background:var(--due-bg); color:var(--due-ink); border-color:var(--due-edge); }
+button.prospect-metric[aria-pressed="true"] { border-color:var(--due-ink); box-shadow:inset 0 0 0 1px var(--due-ink); }
+.prospect-filter-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem .6rem; margin-bottom:.65rem; }
+.prospect-filter-summary p { margin:0; }
+.prospect-reset { padding:.28rem .56rem; }
+
+/* Inicio: primero las tareas, después el resumen. */
+.home-agenda { margin-bottom:.8rem; }
+.home-agenda-head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:start; justify-content:space-between; }
+.home-agenda h2,.home-agenda p,.weekly-metrics h2 { margin:.12rem 0; }
+.home-task-list { list-style:none; padding:0; margin:.6rem 0 0; display:grid; gap:.55rem; }
+.home-task { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.35rem .7rem; border:1px solid var(--line); border-radius:.6rem; padding:.65rem; }
+.home-task-heading { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; }
+.home-task-project { font-size:.78rem; font-weight:700; color:#344963; }
+.home-task-detail { min-width:0; overflow-wrap:anywhere; }
+.home-task-actions { display:flex; flex-wrap:wrap; gap:.35rem; align-self:center; }
+.home-task-detail .record-open { padding:0; }
+.weekly-metrics { margin:1rem 0; }
+@media(max-width:600px){
+ .home-task { grid-template-columns:minmax(0,1fr); }
+ .home-task-actions button { min-height:40px; }
+ .home-agenda-head .weekly-controls { margin:.15rem 0; }
+}
+
+/* Vista rápida de oportunidades sin perder el contexto del proyecto. */
+.project-context { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.55rem; margin-bottom:.55rem; }
+.project-context-tag { display:inline-flex; gap:.45rem; align-items:center; font-weight:700; color:#19467b; background:#edf5ff; padding:.45rem .65rem; border-radius:.55rem; }
+.pipeline-compact-list { list-style:none; margin:0; padding:0; display:grid; gap:.48rem; }
+.pipeline-compact-list li { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.65fr) minmax(0,1.1fr); align-items:center; gap:.55rem; border:1px solid var(--line); padding:.6rem; border-radius:.55rem; }
+.pipeline-compact-list .pipeline-next-step { max-width:none; min-width:0; width:100%; overflow-wrap:anywhere; }
+.compact-identity,.compact-stage { min-width:0; overflow-wrap:anywhere; }.compact-stage { display:flex; flex-wrap:wrap; gap:.3rem; }
+.compact-identity p { margin:.12rem 0; }
+@media(max-width:600px){.pipeline-compact-list li{grid-template-columns:minmax(0,1fr) auto;}.pipeline-compact-list .pipeline-next-step{grid-column:1/-1;}}
+
+/* Resumen de lectura, sin duplicar campos ni modificar cómo se guarda. */
+.record-snapshot { border:1px solid #cadcf2; background:#f3f8ff; border-radius:.65rem; padding:.7rem; margin:.2rem 0 .85rem; }
+.record-snapshot-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem; }
+.record-snapshot h3 { margin:0; }
+.record-snapshot dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(126px,1fr)); gap:.45rem; margin:.6rem 0; }
+.record-snapshot dl div { min-width:0; }.record-snapshot dt { font-size:.77rem; color:#3e526a; }.record-snapshot dd { font-weight:650; margin:.18rem 0 0; overflow-wrap:anywhere; }
+
+/* Cuentas: controles esenciales a mano, filtros secundarios plegados. */
+.crm-context-note{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem .8rem;background:#f1f7ff;border:1px solid #d5e4f6;padding:.65rem .8rem;border-radius:.55rem;margin:.5rem 0 .85rem}
+.crm-context-note p{margin:.16rem 0}
+.account-filters-extra[hidden]{display:none}
+.account-filters-extra{border-top:1px solid var(--line);margin-top:.55rem;padding-top:.45rem}
+
+/* Previsión: tres importes acumulativos, con peso visual distinto. */
+.forecast-overview { margin:.6rem 0 1rem; }
+.forecast-overview-head h2,.forecast-overview-head p{margin:.16rem 0}
+.forecast-overview .forecast-metrics{margin-top:.65rem}
+.forecast-step{min-width:0;border:1px solid var(--line);border-radius:.7rem;padding:.54rem .64rem;background:white}
+.forecast-step-0{border-top:3px solid #287261}.forecast-step-1{border-top:3px solid #427bbb}.forecast-step-2{border-top:3px solid #8a71b7}
+.forecast-step-badge{display:inline-block;font-size:.75rem;font-weight:700;color:#28476a;background:#edf4fc;border-radius:.9rem;padding:.14rem .54rem}
+.forecast-step .metric{box-shadow:none;border:0;padding:.3rem 0 .1rem;margin:0;background:transparent}
+.forecast-step .metric b{overflow-wrap:anywhere}
+
+.sales-history h2{margin:.05rem 0}.sales-history>p{margin:.15rem 0 .45rem}.sales-history [role=group]{margin-bottom:.55rem}.sales-history [aria-pressed=true]{border-color:#305f9a;color:#173c6b}
+
+/* Configuración: primero el estado actual, después el formulario de cambio. */
+.project-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;margin-bottom:.75rem;align-items:start}
+.project-setting{margin:0}.project-setting-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem}
+.project-setting h2,.project-setting p{margin:.16rem 0}.project-setting details{margin-top:.55rem}.project-setting form{margin-top:.55rem}.project-setting summary{cursor:pointer}
+@media(max-width:670px){.project-settings-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Módulo opcional, solo en una oportunidad comercial de Wine Sense. */
+.project-opportunity-scope { min-width:0; border:1px solid #d5e0d1; background:#f6faf3; border-radius:.65rem; margin:.4rem 0 .85rem; padding:.7rem; }
+.project-opportunity-scope legend { font-weight:700; color:#335333; padding:0 .28rem; }.project-opportunity-scope p { margin:.12rem 0 .55rem; }
+.project-opportunity-scope .fields { grid-template-columns:repeat(2,minmax(0,1fr)); }.project-opportunity-scope .wide {grid-column:1/-1}
+@media(max-width:600px){.project-opportunity-scope .fields{grid-template-columns:minmax(0,1fr)}}
+
+#flowity-network { border-color:#cddced;background:#f2f7fc; }
+#flowity-network legend { color:#28476a; }
+#metadology-asset { border-color:#ded5eb;background:#f8f5fc; }
+#metadology-asset legend { color:#523975; }
+
+/* CRM de bolsillo: la navegación y los botones del escritorio no cambian. */
+#crm-mobile-dock,.crm-mobile-agenda-filters,.crm-mobile-label{display:none}
+.crm-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:700px){
+ .crm-shell{padding-bottom:calc(65px + env(safe-area-inset-bottom))}
+ .crm-shell .sidebar{padding:10px 14px}
+ .crm-shell:not(.crm-mobile-menu-open) .sidebar nav,.crm-shell:not(.crm-mobile-menu-open) #crm-top-actions{display:none}
+ .crm-shell .top{position:static;min-height:0;padding:8px 14px;gap:8px;align-items:flex-start;flex-wrap:wrap}
+ .crm-shell:not(.crm-mobile-menu-open) .top{display:none}
+ .crm-shell .sidebar nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .crm-shell .sidebar nav button{min-height:44px;width:100%;white-space:normal}
+ .crm-shell .nav-projects{grid-column:1/-1;margin-top:3px}
+ .crm-shell #crm-top-actions{display:flex;flex-wrap:wrap;justify-content:flex-start}
+ .crm-shell #crm-top-actions button{min-height:44px}
+ #crm-mobile-dock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;position:fixed;bottom:0;left:0;right:0;z-index:25;background:#fff;border-top:1px solid #d5e0ec;padding:5px 9px max(5px,env(safe-area-inset-bottom));box-shadow:0 -4px 16px #163b580e}
+ #crm-mobile-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;gap:0;border:0;background:#fff;color:#344963;font-weight:650;font-size:.81rem;padding:3px}
+ #crm-mobile-dock button span{font-size:1.13rem;line-height:1.15}
+ #crm-mobile-dock button:is([aria-current="page"],[aria-expanded="true"]){background:#e8f2ff;color:#174da0}
+ .crm-shell .home-agenda{padding:12px}
+ .crm-shell .home-agenda-head .weekly-controls select{min-height:44px;font-size:16px}
+ .crm-mobile-agenda-filters{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+ .crm-mobile-agenda-filters button{min-height:44px;padding:5px 9px;font-size:.84rem}
+ .crm-mobile-agenda-filters [aria-pressed="true"]{background:#e8f2ff;color:#174da0;border-color:#94bce9;font-weight:700}
+ .crm-shell .home-task-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .crm-shell .home-task-actions button{min-height:44px;line-height:1.2}
+ .crm-shell .home-task-actions .crm-desktop-label{display:none}
+ .crm-shell .home-task-actions .crm-mobile-label{display:inline}
+ .crm-shell .quick-followup input,.crm-shell .quick-followup select,.crm-shell .quick-followup textarea,#global-finder input,#activity-form input,#activity-form select,#activity-form textarea{font-size:16px;min-height:44px}
+ .crm-shell .quick-followup button,#activity-form button,#global-finder button{min-height:44px}
+ .crm-shell .quick-followup [type="submit"]{width:100%}
+ #activity-form .fields{grid-template-columns:minmax(0,1fr)}
+}
+
+.dot.froam{background:#087e68}
+.froam-contacts{margin:0 0 14px}
+.froam-contacts-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.froam-contacts-heading h2{margin:0 0 4px}
+.froam-contacts-heading p,.froam-contact-list p{margin:0}
+.froam-contact-list{margin:10px 0;padding:0;list-style:none}
+.froam-contact-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.froam-contact-list li>div{min-width:0}
+.froam-contact-list .record-open{padding-left:0}
+@media(max-width:600px){.froam-contact-list li{align-items:flex-start;flex-direction:column}.froam-contacts button{min-height:44px}}
