@@ -10,7 +10,7 @@ const KairuWeek=(()=>{
   const statuses={more:'Puede merecer más tiempo',maintain:'Mantener el ritmo',tune:'Ajustar antes de dedicar más tiempo',reduce:'Reducir o renegociar',unknown:'Aún no sabemos'};
   const empty=()=>({startedAt:'',limit:12,remind:false,goals:{},goalHistory:{},tasks:[],logs:[],finance:{},dailyMoney:{},timer:null});
   const endp='crm_workbench';
-  let data=empty(),version=null,phase='idle',fault='',epoch=0,saving=false,tab='plan',day='',month='',editProject='',reportMode='week',reportProject='',reportWeeks=4,reportMetric='hours';
+  let data=empty(),version=null,phase='idle',fault='',epoch=0,saving=false,tab='plan',day='',planProject='',month='',editProject='',reportMode='week',reportProject='',reportWeeks=4,reportMetric='hours';
   const reportMetrics={hours:'Horas',results:'Resultados',money:'Dinero',return:'Rentabilidad'};
   const isOn=()=>typeof view!=='undefined'&&view==='mi-semana';
   const displayProject=p=>p==='Winessense'?'WineSense':p;
@@ -182,15 +182,26 @@ const KairuWeek=(()=>{
   }
   function planHTML(){
     const p=planner(),now=today();
-    if(!day||!Object.hasOwn(p.byDay,day))day=Object.hasOwn(p.byDay,now)?now:p.days[0];
-    const totals=listProjects().map(q=>'<div class="kw-total"><strong>'+esc(displayProject(q))+'</strong><span>'+esc(duration(p.planned[q]||0))+' por hacer</span></div>').join('');
-    const xs=p.byDay[day]||[];
+    if(planProject&&!goodProject(planProject))planProject='';
+    if(!day||(day==='week'&&!planProject)||(day!=='week'&&!Object.hasOwn(p.byDay,day)))day=Object.hasOwn(p.byDay,now)?now:p.days[0];
+    const visible=x=>!planProject||x.project===planProject;
+    const pending=p.move.filter(visible), weeks=p.days.map(d=>[d,p.byDay[d].filter(visible)]);
+    const all=day==='week'?weeks.flatMap(([,xs])=>xs):p.byDay[day].filter(visible);
+    const totals=listProjects().map(q=>{
+      const selected=planProject===q, n=p.demand.filter(x=>x.project===q).length;
+      return '<button type="button" class="kw-total kw-project-filter" data-kw="plan-project" '+dataKey(q)+' aria-controls="kw-plan-list" aria-pressed="'+selected+'"><strong>'+esc(displayProject(q))+'</strong><span>'+esc(duration(p.planned[q]||0))+' en el plan · '+n+(n===1?' bloque':' bloques')+'</span></button>';
+    }).join('');
+    const focus='<div class="kw-top kw-filter-title"><h3 id="kw-plan-results-heading" tabindex="-1">'+esc(planProject?'Tareas de '+displayProject(planProject):'Todos los proyectos')+'</h3>'+
+      (planProject?btn('clear-project','Ver todos los proyectos','aria-controls="kw-plan-list"'):'')+'</div>';
+    const dates='<div class="kw-days" aria-label="Días de la semana">'+(planProject?btn('day','Toda la semana',dataKey('week')+' aria-pressed="'+(day==='week')+'"',day==='week'?'primary':''):'')+
+      weeks.map(([d,xs])=>btn('day',short(d)+' · '+duration(xs.reduce((n,x)=>n+x.minutes,0)),dataKey(d)+' aria-pressed="'+(day===d)+'"',day===d?'primary':'')).join('')+'</div>';
+    const title=(day==='week'?'Esta semana':day===now?'Hoy':short(day))+' · '+all.length+(all.length===1?' bloque':' bloques');
+    const tasks=all.length?(day==='week'?weeks.filter(([,xs])=>xs.length).map(([d,xs])=>'<section aria-label="'+esc(short(d))+'"><h4>'+esc(d===now?'Hoy · '+short(d):short(d))+'</h4>'+xs.map(line).join('')+'</section>').join(''):all.map(line).join('')):'<p class="sub">'+(pending.length&&day==='week'?'Los bloques pendientes de este proyecto no caben en el tiempo disponible.':day==='week'?'No hay bloques pendientes de este proyecto para esta semana.':'No hay bloques pendientes para este día.')+'</p>';
     return '<section class="card kw-card"><div class="kw-top"><div><h2>Plan sugerido</h2><p class="sub">Disponible: '+esc(duration(data.limit*60))+' · Ya registrado: '+esc(duration(p.used))+'</p></div>'+btn('task','Añadir bloque')+'</div>'+
       (p.over?'<p role="status" class="kw-warning">Tus horas registradas y las reuniones confirmadas superan la disponibilidad en '+esc(duration(p.over))+'. Revisa el plan.</p>':'')+
-      '<div class="kw-totals">'+totals+'</div><div class="kw-days" aria-label="Días de la semana">'+p.days.map(d=>btn('day',short(d)+' · '+duration(p.byDay[d].reduce((n,x)=>n+x.minutes,0)),dataKey(d)+' aria-pressed="'+(day===d)+'"',day===d?'primary':'')).join('')+'</div>'+
-      '<h3>'+(day===now?'Hoy':esc(short(day)))+' · '+xs.length+' bloques</h3>'+(xs.length?xs.map(line).join(''):'<p class="sub">Sin bloques pendientes para este día.</p>')+
-      (p.move.length?'<details><summary>Fuera del tiempo disponible ('+p.move.length+')</summary>'+p.move.map(line).join('')+'</details>':'')+
-      '<p class="sub">Se agrupan prospectos sin fecha. Los bloques estimados no cuentan como horas trabajadas.</p></section>'+weeklyAdvice(p);
+      '<div class="kw-totals" role="group" aria-label="Filtrar tareas por proyecto">'+totals+'</div><div id="kw-plan-list">'+focus+dates+'<h4>'+esc(title)+'</h4>'+tasks+
+      (pending.length?'<details'+(planProject&&!all.length?' open':'')+'><summary>Fuera del tiempo disponible ('+pending.length+')</summary>'+pending.map(line).join('')+'</details>':'')+
+      '</div><p class="sub">Se agrupan prospectos sin fecha. Los bloques estimados no cuentan como horas trabajadas.</p></section>'+weeklyAdvice(p);
   }
   function recommendation(p,sg,next,monthly,finance,current=true){
     const {g,s}=sg, outcome=g.measure||labels[g.metric], missing=current?s.missing:monthly.missing;
@@ -435,7 +446,14 @@ const KairuWeek=(()=>{
         dialog('Importes por fecha · '+displayProject(k),'<form id="kw-ledger" data-project="'+esc(k)+'"><p class="sub">Totales de ese día sin IVA. Deja en blanco lo que desconozcas; escribe 0 si confirmas que no hubo importe. Registra facturación el día de la factura, cobros el de entrada y gastos el del cargo.</p><label>Fecha<input name="date" type="date" required max="'+today()+'" value="'+d+'"></label><div id="kw-ledger-fields">'+ledgerFields(k,d)+'</div>'+endRow('Guardar importes por fecha')+'</form>');
       }break;
       case 'tab':tab=k;refresh();if(k==='plan')notifyToday();break;
-      case 'day':day=k;refresh();break;
+      case 'plan-project':
+        if(goodProject(k)){
+          planProject=k;day='week';refresh();
+          const title=$('kw-plan-results-heading');title?.focus({preventScroll:true});title?.scrollIntoView?.({block:'nearest'});
+        }break;
+      case 'clear-project':
+        planProject='';day='';refresh();$('kw-plan-results-heading')?.focus({preventScroll:true});break;
+      case 'day':day=k;refresh();document.querySelector('.kw-days [aria-pressed="true"]')?.focus({preventScroll:true});break;
       case 'close':$('kw-dialog')?.close();break;
       case 'reload':sync(true);break;
       case 'minutes':el.form.elements.minutes.value=k;break;
@@ -443,7 +461,7 @@ const KairuWeek=(()=>{
       case 'complete':{const x=k?findItem(k):null;if(k&&!x){toast('Este bloque ya no está pendiente.');refresh();break;}confirmForm(x,null);break;}
       case 'start':{const x=findItem(k);if(x&&!data.timer&&await save(s=>{s.timer={item:x,seconds:0,since:Date.now()};})){refresh();toast('Cronómetro iniciado');}break;}
       case 'toggle':if(data.timer&&await save(s=>{const t=s.timer;if(t.since){t.seconds=timeMS(t);t.since=0;}else t.since=Date.now();})){refresh();}break;
-      case 'task':dialog('Añadir bloque','<form id="kw-task-form"><label>Proyecto<select required name="project">'+optsProject('')+'</select></label><label>Acción<input name="title" maxlength="250" required></label><div class="kw-fields"><label>Fecha objetivo<input name="date" type="date" required value="'+today()+'"></label><label>Minutos previstos<input name="minutes" type="number" min="5" max="480" required value="30"></label></div>'+endRow('Añadir al plan')+'</form>');break;
+      case 'task':dialog('Añadir bloque','<form id="kw-task-form"><label>Proyecto<select required name="project">'+optsProject(planProject)+'</select></label><label>Acción<input name="title" maxlength="250" required></label><div class="kw-fields"><label>Fecha objetivo<input name="date" type="date" required value="'+today()+'"></label><label>Minutos previstos<input name="minutes" type="number" min="5" max="480" required value="30"></label></div>'+endRow('Añadir al plan')+'</form>');break;
       case 'finance':if(goodProject(k)){
         const f=data.finance[month]?.[k]||{};
         dialog('Importes de '+displayProject(k),'<form id="kw-finance" data-project="'+esc(k)+'" data-month="'+esc(month)+'"><p class="sub">Totales manuales del mes '+esc(month)+', sin IVA. No crea facturas ni modifica Ventas y cobros.</p><label>Facturado (€)<input name="invoiced" type="number" min="0" max="10000000" step="0.01" value="'+escv(f.invoiced)+'"></label><label>Cobrado (€)<input name="paid" type="number" min="0" max="10000000" step="0.01" value="'+escv(f.paid)+'"></label>'+endRow('Guardar importes')+'</form>');
@@ -516,7 +534,7 @@ const KairuWeek=(()=>{
     if(e.target.id==='kw-goal-project'){editProject=e.target.value;refresh();}
     if(e.target.id==='kw-report-month'&&/^\d{4}-\d{2}$/.test(e.target.value)&&e.target.value<=today().slice(0,7)){month=e.target.value;refresh();}
   });
-  addEventListener('crm-locked',()=>{epoch++;data=empty();version=null;phase='idle';tab='plan';day='';month='';editProject='';reportMode='week';reportProject='';reportWeeks=4;reportMetric='hours';saving=false;$('kw-dialog')?.close();$('kw-dialog')?.replaceChildren();});
+  addEventListener('crm-locked',()=>{epoch++;data=empty();version=null;phase='idle';tab='plan';day='';planProject='';month='';editProject='';reportMode='week';reportProject='';reportWeeks=4;reportMetric='hours';saving=false;$('kw-dialog')?.close();$('kw-dialog')?.replaceChildren();});
   addEventListener('crm-ready',()=>{if(isOn())sync();});
   setInterval(()=>{const el=$('kw-elapsed');if(el&&data.timer)el.textContent=duration(Math.floor(timeMS(data.timer)/60));},1000);
   return {render:renderWeek};

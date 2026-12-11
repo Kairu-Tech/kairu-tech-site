@@ -39,3 +39,10 @@
 .kw-bar.kw-below{fill:#9d4b28}.kw-gap{fill:#596b81}
 .kw-chart-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.45rem;padding:.38rem 0;border-bottom:1px solid var(--kw-edge);font-size:.875rem}
 #kw-ledger-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin:.65rem 0}
+.kw-project-filter{text-align:left;justify-content:center;align-items:flex-start;border:1px solid var(--kw-edge);color:var(--kw-ink);font:inherit;cursor:pointer}
+.kw-project-filter:hover{background:#e5efee}
+.kw-project-filter[aria-pressed="true"]{background:#e9f0ff;border-color:#2459d3;color:#193e94;box-shadow:inset 0 0 0 1px #2459d3}
+.kw-project-filter:focus-visible,#kw-plan-results-heading:focus-visible{outline:2px solid #2459d3;outline-offset:3px}
+.kw-filter-title{margin:.85rem 0 .35rem}
+.kw-filter-title h3{margin:0}
+#kw-plan-list h4{margin:.75rem 0 .25rem}
