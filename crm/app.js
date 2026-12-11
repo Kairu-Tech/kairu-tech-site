@@ -79,11 +79,11 @@ const active=d=>!['Cierre ganado','Cierre perdido','En pausa'].includes(d.stage)
 const hasAction=d=>!['Cierre perdido','En pausa'].includes(d.stage)&&d.next;
 const filterFields=[['project','Proyecto'],['opportunityPurpose','Objetivo'],['forecastCategory','Previsión de cierre'],['accountRole','Tipo de cuenta'],['country','País'],['region','Región'],['marketSector','Sector público / privado'],['entityType','Tipo de organismo'],['department','Departamento / colectivo'],['collaborationStatus','Colaboración'],['municipality','Municipio'],['province','Provincia'],['sector','Sector / actividad'],['priority','Prioridad'],['stage','Estado comercial'],['type','Tipo'],['commercialMonth','Mes cierre / renovación'],['channelType','Canal comercial'],['channelPartner','Partner / distribuidor'],['commercialOwnerName','Responsable comercial']];
 const navItems=[['home','▦','Inicio'],['pipeline','☷','Pipeline'],['clients','▤','Cuentas'],['directory','♙','Contactos'],['forecast','€','Previsión y ventas'],['project-management','⚙','Configuración']];
-const secondaryViews=['sales','reviews','cross-selling','trash'];
-const navigationGroup=v=>({reviews:'home',sales:'forecast','cross-selling':'directory',trash:'project-management'})[v]||v;
+const secondaryViews=['sales','reviews','cross-selling','trash','mi-semana'];
+const navigationGroup=v=>({reviews:'home','mi-semana':'home',sales:'forecast','cross-selling':'directory',trash:'project-management'})[v]||v;
 let contactView='all';
 let prospectDisplay='people',prospectTimingFilter='';
-function sectionTabs(){const group=navigationGroup(view),sets={home:[['home','Agenda'],['reviews','Revisión semanal']],forecast:[['forecast','Forecast'],['sales','Ventas y cobros']],directory:[['directory','Todos'],['cross-selling','Para otras tecnologías']],'project-management':[['project-management','Proyectos'],['trash','Papelera']]};if(!sets[group])return '';return '<nav class="section-tabs" aria-label="Vistas de la sección">'+sets[group].map(([key,label])=>button('nav',label,'data-view="'+key+'" aria-current="'+(view===key?'page':'false')+'"',view===key?'selected':'')).join('')+(group==='project-management'?'<a href="./portal/?manage=1">Permisos del portal</a>':'')+'</nav>';}
+function sectionTabs(){const group=navigationGroup(view),sets={home:[['mi-semana','Mi semana'],['home','Seguimientos'],['reviews','Decisiones']],forecast:[['forecast','Previsión trimestral'],['sales','Ventas y cobros']],directory:[['directory','Todos'],['cross-selling','Para otras tecnologías']],'project-management':[['project-management','Proyectos'],['trash','Papelera']]};if(!sets[group])return '';return '<nav class="section-tabs" aria-label="Vistas de la sección">'+sets[group].map(([key,label])=>button('nav',label,'data-view="'+key+'" aria-current="'+(view===key?'page':'false')+'"',view===key?'selected':'')).join('')+(group==='project-management'?'<a href="./portal/?manage=1">Permisos del portal</a>':'')+'</nav>';}
 
 const subsets={
   Zentynel:[['','Todas'],['spain','España'],['portugal','Portugal'],['latam','Latinoamérica']],
@@ -202,7 +202,7 @@ function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(
 function route(){
   const [next,p,v]=location.hash.slice(1).split('/');
   if(next==='quick'){quickLinkVersion=/^\d+$/.test(v||'')?Number(v):null;quickState=null;}
-  view=navItems.some(x=>x[0]===next)||[...secondaryViews,'project','quick'].includes(next)?next:'home';
+  view=navItems.some(x=>x[0]===next)||[...secondaryViews,'project','quick'].includes(next)?next:'mi-semana';
   project=projects.find((_,i)=>colors[i]===p)||'';
   filters={};query='';subset='';pipelineBucket='open';pipelineTask='all';render();if(view==='trash')loadTrash();
 }
@@ -215,10 +215,10 @@ function toggleMobileMenu(open){
  if(open){$('crm-sidebar')?.scrollIntoView({block:'start'});$('nav')?.querySelector('button.active,button')?.focus({preventScroll:true});}
 }
 function render(){
-  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+v+'"',navigationGroup(view)===v?'active':'')).join('')+'<details class="nav-projects"'+(view==='project'?' open':'')+'><summary>Proyectos</summary>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label></details>';
-  if(view==='home')$('crm-mobile-home')?.setAttribute('aria-current','page');else $('crm-mobile-home')?.removeAttribute('aria-current');
+  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+(v==='home'?'mi-semana':v)+'"',navigationGroup(view)===v?'active':'')).join('')+'<details class="nav-projects"'+(view==='project'?' open':'')+'><summary>Proyectos</summary>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label></details>';
+  if(navigationGroup(view)==='home')$('crm-mobile-home')?.setAttribute('aria-current','page');else $('crm-mobile-home')?.removeAttribute('aria-current');
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===navigationGroup(view))?.[2]||'Seguimiento comercial');
-  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,directory:directoryView,'cross-selling':relationshipView,'project-management':projectManagement,quick:quickFollowup}[view]||home)();
+  $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,directory:directoryView,'cross-selling':relationshipView,'project-management':projectManagement,quick:quickFollowup,'mi-semana':()=>KairuWeek.render()}[view]||home)();
   if(!error)$('page').insertAdjacentHTML('afterbegin',sectionTabs());
   if(!error&&view==='directory')updateDirectoryExportCount();
   if(!error&&loadWarnings.length)$('page').insertAdjacentHTML('afterbegin','<div class="card" role="status">'+loadWarnings.map(message=>'<p>'+esc(message)+'</p>').join('')+'</div>');
@@ -246,22 +246,8 @@ function dashboardSection(key,title,count,content,description=''){
 }
 
 function home(){
-  const [start,end]=week();
-  const open=opportunities().filter(active);
-  const sales=open.filter(d=>d.kind!=='license');
-  const renewals=open.length-sales.length;
-  const pending=followupItems().filter(d=>d.nextDate&&d.nextDate<=end);
-  const high=open.filter(d=>d.priority==='Alta');
-  const eur=open.filter(d=>d.currency==='EUR'&&d.quoteStatus!=='Rechazado'&&value(d.amount));
-  return '<section class="hero"><h1>Hoy en el CRM</h1><span class="hero-date">'+esc(dateLong.format(new Date(today()+'T12:00Z')))+'</span></section>'+
-    todayContactsPanel()+renewalAlertPanel()+
-    '<section class="weekly-metrics" aria-label="Resumen semanal"><h2>Esta semana</h2><p class="sub">'+
-    esc(short(start)+' — '+dateLong.format(new Date(end+'T12:00Z')))+'</p><div class="grid metrics">'+
-      metric('Pipeline abierto',open.length,sales.length+' oportunidades · '+renewals+' renovaciones')+
-      metric('Acciones pendientes',pending.length,'Esta semana y vencidas')+
-      metric('Prioridad alta',high.length,'Marcadas como alta en la ficha')+
-      metric('Valor estimado en EUR',eur.length?money(eur.reduce((sum,d)=>sum+Number(d.amount),0)):'—',eur.length+' fichas con importe')+
-    '</div></section>'+relationshipDashboard();
+  return head('Seguimientos','Consulta y actualiza las próximas acciones de las fichas. Para ordenar tu tiempo, usa Mi semana.',button('nav','Abrir Mi semana','data-view="mi-semana"','primary'))+
+    todayContactsPanel()+renewalAlertPanel()+relationshipDashboard();
 }
 function scoped(){
   return opportunities().filter(d=>{
@@ -362,14 +348,11 @@ function forecast(){
 }
 
 function reviews(){
-  const history=entries('review').map(r=>r.data).sort((a,b)=>b.reviewDate.localeCompare(a.reviewDate));
-  const attention=opportunities().filter(d=>active(d)&&['Alta','Por revisar'].includes(d.priority||'Por revisar')).filter(d=>d.next||(d.priority==='Alta'&&d.stage!=='Prospección'));
+  const history=entries('review').map(r=>r.data).sort((a,b)=>(b.reviewDate||'').localeCompare(a.reviewDate||''));
   const nextReview=history.find(d=>d.reviewNext)?.reviewNext;
-  return head('Revisión semanal',nextReview?'Próximo seguimiento · '+short(nextReview):'Revisa el pipeline y guarda las decisiones de cada revisión.',button('review','＋ Registrar revisión semanal','','primary'))+
-  '<div class="grid split"><section class="card">'+cardHead('Prioridad alta o por revisar')+
-  (attention.length?attention.map(d=>'<div class="record">'+openBtn(d,d.name,d.project+' · '+(d.next||'Sin próxima acción'))+priority(d)+'</div>').join(''):blank('Sin oportunidades destacadas.'))+'</section>'+
-  '<section class="card">'+cardHead('Histórico de revisiones semanales')+
-  (history.length?history.map(d=>'<div class="record">'+openBtn(d,d.name,short(d.reviewDate)+' · '+(d.project||'Todos los proyectos')+(d.reviewNext?' · Próxima '+short(d.reviewNext):''))+'</div>').join(''):blank('Todavía no hay revisiones registradas.'))+'</section></div>';
+  return head('Decisiones',nextReview?'Próxima revisión · '+short(nextReview):'Conserva las decisiones y fechas acordadas en cada revisión.',button('review','＋ Registrar decisión','','primary'))+
+  '<section class="card">'+cardHead('Histórico de revisiones')+
+  (history.length?history.map(d=>'<div class="record">'+openBtn(d,d.name,short(d.reviewDate)+' · '+(d.project||'Todos los proyectos')+(d.reviewNext?' · Próxima '+short(d.reviewNext):''))+'</div>').join(''):blank('Todavía no hay revisiones registradas.'))+'</section>';
 }
 function formField([key,label,typ='text',required=false],data){
   if(typ==='historical')return '<input type="hidden" name="'+key+'" value="'+esc(data[key]??'')+'">';
@@ -1477,7 +1460,7 @@ function todayContactsPanel(){
       '<div class="home-task-actions">'+button('quick-open','Registrar seguimiento','data-id="'+esc(d.id)+'" aria-label="'+esc('Registrar seguimiento de '+d.name)+'"','primary')+
       button('activity','<span class="crm-desktop-label">Actualizar ficha</span><span class="crm-mobile-label">Registrar llamada</span><span class="crm-visually-hidden"> de '+esc(d.name)+'</span>','data-id="'+esc(d.id)+'"')+'</div></li>';
   }).join('');
-  return '<section class="card home-agenda" aria-labelledby="home-agenda-title"><div class="home-agenda-head"><div><h2 id="home-agenda-title">Qué hago hoy</h2><p class="sub">A quién contactar y qué hacer después.</p></div>'+controls+'</div>'+mobileChips+
+  return '<section class="card home-agenda" aria-labelledby="home-agenda-title"><div class="home-agenda-head"><div><h2 id="home-agenda-title">Acciones y fechas</h2><p class="sub">A quién contactar y qué hacer después.</p></div>'+controls+'</div>'+mobileChips+
     (data.length?'<ul class="home-task-list">'+body+'</ul>':blank('No hay seguimientos en este periodo.'))+'</section>';
 }
 
