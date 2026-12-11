@@ -148,7 +148,7 @@ const KairuWeek=(()=>{
       if(x.source)seen.add(x.source+'|'+metric);
       return n+(x.count||0);
     },0);
-    return {minutes,results,missing:rr.filter(x=>x.minutes==null).length,logged:rr.length};
+    return {minutes,results,missing:rr.filter(x=>x.minutes==null&&!x.completionOnly).length,logged:rr.length};
   }
   function signal(p,next,asOf=today()){
     const g=goalAt(p,asOf), now=asOf, baseFrom=addDays(now,1-g.window), loaded=g.startedAt||data.startedAt;
@@ -174,11 +174,30 @@ const KairuWeek=(()=>{
   const optsProject=(p)=>listProjects().map(q=>'<option value="'+esc(q)+'"'+(q===p?' selected':'')+'>'+esc(displayProject(q))+'</option>').join('');
   const timeMS=t=>(t?.seconds||0)+(t?.since?Math.max(0,Math.floor((Date.now()-t.since)/1000)):0);
   const minsTimer=t=>Math.min(1440,Math.max(1,Math.round(timeMS(t)/60)));
+  const clockLabel=seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  const hasClockLog=key=>Boolean(key)&&data.logs.some(x=>x.clockKey===key&&x.minutes!=null);
+  const savedClockMinutes=key=>data.logs.reduce((n,x)=>n+(x.clockKey===key?x.minutes||0:0),0);
+  function stopClock(s){
+    const t=s.timer;
+    if(!t)return 0;
+    const seconds=timeMS(t), date=today(), item=t.item;
+    s.timer=null;
+    if(seconds<=0)return 0;
+    const previous=s.logs.find(x=>x.clockKey===item.key&&x.date===date);
+    const total=(previous?.clockSeconds??((previous?.minutes||0)*60))+seconds;
+    const minutes=Math.min(1440,Math.max(1,Math.round(total/60)));
+    if(previous){previous.clockSeconds=total;previous.minutes=minutes;}
+    else s.logs.push({id:crypto.randomUUID(),key:'',clockKey:item.key,clockSeconds:total,source:item.record||'',project:item.project,date,title:item.title,minutes,metric:'',count:0,note:'',created:Date.now()});
+    return seconds;
+  }
   function line(a){
     const running=data.timer?.item.key===a.key;
-    return '<article class="kw-task"><div><strong>'+esc(a.title)+'</strong><p>'+esc(join(displayProject(a.project),a.reason,short(a.date)))+'</p></div><b>'+esc(duration(a.minutes))+'</b><div class="kw-actions">'+
+    const saved=savedClockMinutes(a.key);
+    return '<article class="kw-task"><div><strong>'+esc(a.title)+'</strong><p>'+esc(join(displayProject(a.project),a.reason,short(a.date),saved?duration(saved)+' registrados':''))+'</p></div><b>'+esc(duration(a.minutes))+' previstos</b><div class="kw-actions">'+
       (a.record?button('open','Ver ficha','data-id="'+esc(a.record)+'"'):(a.contact?button('directory-edit','Ver contacto','data-id="'+esc(a.contact)+'"'):''))+
-      (!data.timer?btn('start','Empezar',dataKey(a.key)):'')+btn('complete',running?'Cerrar bloque':'Hecho',dataKey(a.key),'primary')+'</div></article>';
+      (running?btn('stop','Parar y guardar',dataKey(a.key),'primary kw-clock-stop'):
+        btn('start',data.timer?'Cambiar a este bloque':saved?'Continuar':'Empezar',dataKey(a.key),'kw-clock-start'))+
+      btn('complete','Hecho',dataKey(a.key))+'</div></article>';
   }
   function planHTML(){
     const p=planner(),now=today();
@@ -250,7 +269,7 @@ const KairuWeek=(()=>{
   }
   function timerHTML(){
     const t=data.timer;if(!t)return '';
-    return '<section class="card kw-card kw-timer"><div class="kw-top"><div><h2>'+esc(t.item.title)+'</h2><p>'+esc(displayProject(t.item.project))+' · <span id="kw-elapsed">'+esc(duration(Math.floor(timeMS(t)/60)))+'</span>'+(t.since?'':' · En pausa')+'</p></div><div class="kw-actions">'+btn('toggle',t.since?'Pausar':'Reanudar')+btn('complete','Cerrar bloque',dataKey(t.item.key),'primary')+'</div></div></section>';
+    return '<section class="card kw-card kw-timer" aria-label="Cronómetro del bloque"><div class="kw-top"><div><p class="sub">Cronómetro '+(t.since?'en marcha':'en pausa')+'</p><h2>'+esc(t.item.title)+'</h2><p>'+esc(displayProject(t.item.project))+' · <strong id="kw-elapsed">'+esc(clockLabel(timeMS(t)))+'</strong></p></div><div class="kw-actions">'+btn('stop','Parar y guardar',dataKey(t.item.key),'primary kw-clock-stop')+'</div></div><p class="sub">Parar guarda el tiempo; no marca el bloque como hecho.</p></section>';
   }
   const selectMetrics=g=>Object.entries(labels).map(([v,n])=>'<option value="'+v+'"'+(v===g.metric?' selected':'')+'>'+n+'</option>').join('');
   function goalsHTML(){
@@ -292,7 +311,7 @@ const KairuWeek=(()=>{
     }).join('');
     return '<section class="card kw-card"><div class="kw-top"><div><h2>Informe por proyecto</h2><p class="sub">El mes muestra lo registrado; el termómetro usa el plazo móvil de tu objetivo vigente.</p><strong>'+esc(duration(total))+' reales en total</strong></div><label>Mes<input id="kw-report-month" type="month" value="'+esc(month)+'" max="'+today().slice(0,7)+'"></label></div><div class="kw-reports">'+summaries+'</div></section>'+
       '<section class="card kw-card"><div class="kw-top"><h2>Bloques registrados</h2>'+btn('complete','Registrar tiempo suelto')+'</div>'+
-      (rr.length?rr.map(x=>'<article class="kw-task"><div><strong>'+esc(x.title)+'</strong><p>'+esc(join(displayProject(x.project),short(x.date),x.note))+'</p></div><b>'+esc(x.minutes==null?'Sin registrar':duration(x.minutes))+'</b><div class="kw-actions">'+btn('edit','Editar',dataKey(x.id))+'</div></article>').join(''):'<p class="sub">Todavía no hay bloques en este mes.</p>')+'</section>';
+      (rr.length?rr.map(x=>'<article class="kw-task"><div><strong>'+esc(x.title)+'</strong><p>'+esc(join(displayProject(x.project),short(x.date),x.clockKey?'Cronómetro':'',x.note))+'</p></div><b>'+esc(x.completionOnly?'Sin minutos adicionales':x.minutes==null?'Sin registrar':duration(x.minutes))+'</b><div class="kw-actions">'+btn('edit','Editar',dataKey(x.id))+'</div></article>').join(''):'<p class="sub">Todavía no hay bloques en este mes.</p>')+'</section>';
   }
   const phases={validation:'Validación',pilot:'Validación remunerada',market:'Desarrollo comercial',paid:'Servicio de pago',portfolio:'Cartera activa'};
   function plusMonths(d,n){
@@ -422,15 +441,17 @@ const KairuWeek=(()=>{
   }
   const endRow=label=>'<div class="kw-actions"><button type="submit" class="primary">'+esc(label)+'</button>'+btn('close','Cancelar')+'</div>';
   function confirmForm(a,existing){
-    const timer=data.timer?.item.key===a?.key&&data.timer, m=existing?.minutes??(timer?minsTimer(timer):a?.minutes??'');
+    const timer=a&&data.timer?.item.key===a.key?data.timer:null;
+    const previous=savedClockMinutes(a?.key||existing?.key);
+    const m=existing?(existing.minutes??''):timer&&timeMS(timer)>0?minsTimer(timer):previous?'':a?.minutes??'';
     const p=existing?.project||a?.project||listProjects()[0];const g=goal(p);
     dialog(existing?'Editar bloque':'Cerrar bloque','<form id="kw-log" data-key="'+escv(a?.key||existing?.key)+'" data-log="'+escv(existing?.id)+'"><div class="kw-fields">'+
       '<label>Proyecto<select name="project"'+((a||existing)?' disabled':'')+'>'+(goodProject(p)?optsProject(p):'<option>'+escv(displayProject(p))+'</option>')+'</select></label>'+
       '<label>Trabajo realizado<input name="title" maxlength="250" required value="'+escv(existing?.title||a?.title)+'"></label>'+
       '<label>Día<input name="date" type="date" required max="'+today()+'" value="'+esc(existing?.date||today())+'"></label>'+
-      '<label>Minutos reales<input name="minutes" type="number" min="1" max="1440" placeholder="Sin registrar" value="'+m+'"></label></div>'+
+      '<label>'+esc(previous?'Minutos adicionales':'Minutos reales')+'<input name="minutes" type="number" min="1" max="1440" placeholder="Sin registrar" value="'+m+'"></label></div>'+
       '<div class="kw-actions" aria-label="Minutos rápidos">'+[15,30,45,60].map(n=>btn('minutes',n+' min',dataKey(n))).join('')+btn('minutes','Sin registrar',dataKey(''))+'</div>'+
-      '<p class="sub">'+esc(timer?'Minutos medidos con el cronómetro; corrígelos si hace falta.':a?'Estimación de '+duration(a.minutes)+'. Confirma o cambia el tiempo real.':'Si no lo sabes, deja el tiempo en blanco; no sumará al informe.')+'</p>'+
+      '<p class="sub">'+esc(previous?duration(previous)+' ya registrados. Añade solo minutos que aún no estén guardados.':timer?'Minutos medidos con el cronómetro; corrígelos si hace falta.':a?'Estimación de '+duration(a.minutes)+'. Confirma o cambia el tiempo real.':'Si no lo sabes, deja el tiempo en blanco; no sumará al informe.')+'</p>'+
       '<div class="kw-fields"><label>Resultado confirmado<select name="metric"><option value="">No contar para el objetivo</option>'+selectMetrics({...g,metric:existing?.metric||''})+'</select></label>'+
       '<label>Cantidad de resultados<input name="count" type="number" min="0" max="1000" value="'+(existing?.count||0)+'"></label></div>'+
       (a?'<p class="sub">Para cambiar el próximo paso en el pipeline, abre la ficha del CRM. Cerrar este bloque solo registra tu trabajo.</p>':'')+'<label>Nota del resultado (opcional)<input name="note" maxlength="500" placeholder="Ej. una reunión propuesta, aún sin confirmar" value="'+escv(existing?.note)+'"></label>'+
@@ -459,8 +480,22 @@ const KairuWeek=(()=>{
       case 'minutes':el.form.elements.minutes.value=k;break;
       case 'edit':{const x=data.logs.find(l=>l.id===k);if(x)confirmForm(null,x);break;}
       case 'complete':{const x=k?findItem(k):null;if(k&&!x){toast('Este bloque ya no está pendiente.');refresh();break;}confirmForm(x,null);break;}
-      case 'start':{const x=findItem(k);if(x&&!data.timer&&await save(s=>{s.timer={item:x,seconds:0,since:Date.now()};})){refresh();toast('Cronómetro iniciado');}break;}
-      case 'toggle':if(data.timer&&await save(s=>{const t=s.timer;if(t.since){t.seconds=timeMS(t);t.since=0;}else t.since=Date.now();})){refresh();}break;
+      case 'start':{
+        const x=findItem(k), before=data.timer;
+        if(!x||before?.item.key===k)break;
+        if(await save(s=>{stopClock(s);s.timer={item:x,seconds:0,since:Date.now()};})){
+          refresh();
+          toast(before?'Cronómetro cambiado de bloque':'Cronómetro iniciado');
+        }break;
+      }
+      case 'stop':{
+        if(!data.timer||data.timer.item.key!==k)break;
+        let seconds=0;
+        if(await save(s=>{seconds=stopClock(s);})){
+          refresh();
+          toast(seconds?'Tiempo guardado · el bloque sigue pendiente':'Cronómetro parado · sin tiempo transcurrido');
+        }break;
+      }
       case 'task':dialog('Añadir bloque','<form id="kw-task-form"><label>Proyecto<select required name="project">'+optsProject(planProject)+'</select></label><label>Acción<input name="title" maxlength="250" required></label><div class="kw-fields"><label>Fecha objetivo<input name="date" type="date" required value="'+today()+'"></label><label>Minutos previstos<input name="minutes" type="number" min="5" max="480" required value="30"></label></div>'+endRow('Añadir al plan')+'</form>');break;
       case 'finance':if(goodProject(k)){
         const f=data.finance[month]?.[k]||{};
@@ -513,10 +548,12 @@ const KairuWeek=(()=>{
       const count=metric?n('count',0,1000):0;
       if(metric&&!count){toast('Indica cuántos resultados se confirmaron, o elige no contar.');return;}
       const minutes=v('minutes')===''?null:n('minutes',1,1440);
-      change=s=>{const log={id:old?.id||crypto.randomUUID(),key:old?.key||x?.key||'',source:old?.source||x?.record||'',project:p,date,title:v('title'),minutes,metric,count,note:v('note'),created:old?.created??Date.now()};
+      const completionOnly=minutes===null&&hasClockLog(old?.key||x?.key);
+      change=s=>{const log={id:old?.id||crypto.randomUUID(),key:old?.key||x?.key||'',source:old?.source||x?.record||'',project:p,date,title:v('title'),minutes,metric,count,note:v('note'),created:old?.created??Date.now(),completionOnly,
+        ...(old?.clockKey?{clockKey:old.clockKey,clockSeconds:old.minutes===minutes?(old.clockSeconds??((minutes||0)*60)):((minutes||0)*60)}:{})};
         if(old)s.logs=s.logs.map(l=>l.id===old.id?log:l);else s.logs.push(log);
         if(log.key&&s.timer?.item.key===log.key)s.timer=null;};
-      finish=minutes===null?'Bloque completado sin sumar horas':'Bloque guardado · '+duration(minutes);
+      finish=completionOnly?'Bloque completado · el tiempo ya estaba registrado':minutes===null?'Bloque completado sin sumar horas':'Bloque guardado · '+duration(minutes);
     }
     const b=f.querySelector('[type=submit]');b.disabled=true;const ok=await save(change);b.disabled=false;
     if(ok){if(f.closest('dialog'))$('kw-dialog')?.close();refresh();toast(finish);}
@@ -536,6 +573,6 @@ const KairuWeek=(()=>{
   });
   addEventListener('crm-locked',()=>{epoch++;data=empty();version=null;phase='idle';tab='plan';day='';planProject='';month='';editProject='';reportMode='week';reportProject='';reportWeeks=4;reportMetric='hours';saving=false;$('kw-dialog')?.close();$('kw-dialog')?.replaceChildren();});
   addEventListener('crm-ready',()=>{if(isOn())sync();});
-  setInterval(()=>{const el=$('kw-elapsed');if(el&&data.timer)el.textContent=duration(Math.floor(timeMS(data.timer)/60));},1000);
+  setInterval(()=>{const el=$('kw-elapsed');if(el&&data.timer)el.textContent=clockLabel(timeMS(data.timer));},1000);
   return {render:renderWeek};
 })();

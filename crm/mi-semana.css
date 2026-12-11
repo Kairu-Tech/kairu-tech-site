@@ -12,6 +12,9 @@
 .kw-task p{margin:.35rem 0 0}.kw-task b{color:#176658;white-space:nowrap}.kw-task .kw-actions{grid-column:1/-1;margin:.35rem 0 0}
 .kw-warning{background:#fff1cf;color:#694310;border-radius:.5rem;padding:.65rem}
 .kw-timer{background:#e5f4ed;border-color:#accfc0}
+.kw-timer h2{overflow-wrap:anywhere}
+#kw-elapsed{font-variant-numeric:tabular-nums}
+.kw .kw-clock-stop,.kw .kw-clock-start{min-height:44px}
 .kw-fields,.kw-reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin:.65rem 0}
 .kw-fields>*{min-width:0}
 .kw-fields input,.kw-fields select,.kw-dialog input,.kw-dialog select{width:100%;max-width:100%;box-sizing:border-box}
