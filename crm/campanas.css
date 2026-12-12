@@ -1,0 +1,10 @@
+#csv-campaign-dialog,#contact-export-dialog{max-height:calc(100dvh - 2rem);overflow:auto}
+#csv-campaign-dialog{width:min(670px,calc(100vw - 2rem))}
+.csv-campaign-list{max-height:min(37vh,320px);overflow:auto;border:1px solid var(--line,#e2e8f0);border-radius:8px;margin:.75rem 0;padding:.3rem .6rem}
+.csv-campaign-person{display:flex;align-items:flex-start;gap:.7rem;padding:.65rem .25rem;border-bottom:1px solid var(--line,#e2e8f0)}
+.csv-campaign-person:last-child{border-bottom:0}
+.csv-campaign-person small{display:block;color:var(--muted,#64748b);overflow-wrap:anywhere}
+.csv-campaign-options{margin:1rem 0;padding:.75rem;border:1px solid var(--line,#e2e8f0);border-radius:8px}
+.csv-campaign-options input[type=checkbox],.csv-campaign-person input[type=checkbox]{width:auto;margin:0 .25rem 0 0}
+.csv-campaign-name:not([hidden]){display:grid;gap:.3rem;margin-top:.7rem}
+#csv-campaign-confirm label:not(.csv-campaign-person){display:grid;gap:.25rem}
