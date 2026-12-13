@@ -14,3 +14,9 @@
 .campaign-bulk-list .record{margin-block:.25rem}
 .campaign-bulk-check{display:flex;align-items:flex-start;gap:.55rem;margin-block:1rem}
 .campaign-bulk-check input{flex:none;width:auto;margin-top:.25rem}
+
+.froam-contact-fields{margin:0;padding:1rem;border:1px solid #d5dae2;border-radius:.65rem;min-width:0}
+.froam-contact-fields[hidden],[data-froam-commercial][hidden]{display:none}
+.froam-contact-fields .fields{padding:0}
+.froam-contact-fields a{display:inline-block;margin-top:.65rem}
+.froam-contact-fields a[hidden]{display:none}
