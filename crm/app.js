@@ -2484,9 +2484,9 @@ document.addEventListener('submit',async e=>{
 
 function exportDirectoryContacts(){
  if(!directoryReady)return;const visible=directorySelection(),selected=visible.filter(r=>selectedDirectoryContacts.has(r.directoryContactId));if(!visible.length){toast('No hay contactos en esta vista.');return;}
- directoryExportContext={visible:visible.map(r=>r.directoryContactId),selected:selected.map(r=>r.directoryContactId),saving:false};
+ directoryExportContext={visible:visible.map(r=>r.directoryContactId),selected:selected.map(r=>r.directoryContactId),saving:false,pauses:null,project:null};
  let dialog=$('contact-export-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='contact-export-dialog';dialog.addEventListener('cancel',e=>{if(directoryExportContext?.saving)e.preventDefault();else directoryExportContext=null;});document.body.append(dialog);}
- dialog.innerHTML='<h2>Exportar contactos</h2><form id="contact-export-form"><div class="fields"><label>Qué contactos<select name="scope"><option value="selected"'+(!selected.length?' disabled':' selected')+'>Seleccionados ('+selected.length+')</option><option value="filtered"'+(!selected.length?' selected':'')+'>Todos los resultados filtrados ('+visible.length+')</option></select></label><label>Finalidad<select name="purpose"><option value="work">Listado de trabajo</option><option value="campaign">Campaña de email</option></select></label></div><fieldset class="contact-export-fields"><legend>Qué datos incluir</legend>'+contactExportFields.map(([key,label])=>'<label><input type="checkbox" name="columns" value="'+key+'"'+(['firstName','lastName','email','account','country',...(directoryFilters.project==='froam'?['froamTeam','froamTeamCountry','froamSport']:[])].includes(key)?' checked':'')+'> '+esc(key==='country'&&directoryFilters.project==='froam'?'País de la peña':label)+'</label>').join('')+'</fieldset><div class="export-work-options"><label><input type="checkbox" name="deduplicate"> Un registro por email</label><label><input type="checkbox" name="includeBlocked"> Incluir «No contactar» y bajas · solo listado interno</label></div><div class="csv-campaign-options" hidden><label><input type="checkbox" name="saveCampaign" checked> Guardar selección como campaña</label><label class="csv-campaign-name" hidden>Nombre de la campaña<input name="campaignName" maxlength="120" placeholder="Ej. WineSense · España"></label><p class="sub">Se guarda la fecha de exportación en la campaña y en cada ficha. No cambia el último contacto ni el estado.</p></div><p id="contact-export-rules" class="sub"></p><p id="contact-export-summary" role="status"></p><p id="contact-export-error" class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Descargar CSV</button>'+button('contact-export-close','Cancelar')+'</div></form>';
+ dialog.innerHTML='<h2>Exportar contactos</h2><form id="contact-export-form"><div class="fields"><label>Qué contactos<select name="scope"><option value="selected"'+(!selected.length?' disabled':' selected')+'>Seleccionados ('+selected.length+')</option><option value="filtered"'+(!selected.length?' selected':'')+'>Todos los resultados filtrados ('+visible.length+')</option></select></label><label>Finalidad<select name="purpose"><option value="work">Listado de trabajo</option><option value="campaign">Campaña de email</option></select></label></div><fieldset class="contact-export-fields"><legend>Qué datos incluir</legend>'+contactExportFields.map(([key,label])=>'<label><input type="checkbox" name="columns" value="'+key+'"'+(['firstName','lastName','email','account','country',...(directoryFilters.project==='froam'?['froamTeam','froamTeamCountry','froamSport']:[])].includes(key)?' checked':'')+'> '+esc(key==='country'&&directoryFilters.project==='froam'?'País de la peña':label)+'</label>').join('')+'</fieldset><div class="export-work-options"><label><input type="checkbox" name="deduplicate"> Un registro por email</label><label><input type="checkbox" name="includeBlocked"> Incluir «No contactar» y bajas · solo listado interno</label></div><div class="csv-campaign-options" hidden><label>Proyecto de la campaña<select name="campaignProject">'+opts(contactProjectOptions(),directoryFilters.project||'', 'Elegir proyecto')+'</select></label><label class="csv-campaign-name">Nombre de la campaña<input name="campaignName" maxlength="120" placeholder="Ej. FROAM · Peñas de España"></label><p class="sub">Se guarda la fecha de exportación. El envío se registra después, en Campañas guardadas.</p></div><p id="contact-export-rules" class="sub"></p><p id="contact-export-summary" role="status"></p><p id="contact-export-error" class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Descargar CSV</button>'+button('contact-export-close','Cancelar')+'</div></form>';
  updateContactExportDialog();dialog.showModal();
 }
 
@@ -2518,15 +2518,53 @@ const contactExportFields=[['firstName','Nombre'],['lastName','Apellidos'],['ema
 function contactExportValue(r,key){const d=directoryState.contacts.find(c=>c.id===r.directoryContactId)?.data||{};return ({firstName:d.firstName||(!d.lastName?d.name:'')||'',lastName:d.lastName||'',email:normalizeContactEmail(r.email),account:r.account.name,phone:r.phone,role:d.role||'',department:r.department||'',country:r.account.country,province:r.account.province,community:r.account.autonomousCommunity,sector:directoryAccountSector(r),last:r.profile.lastInteraction,lastCampaignExport:csvExportDate(d.lastCampaignExportAt,true),days:r.profile.lastInteraction?daysWithoutContact(r):'',next:r.profile.nextContact,source:r.source,froamTeam:d.froamTeam,froamTeamCountry:d.froamTeamCountry,froamSport:d.froamSport,froamDirectForm:d.froamDirectForm,campaign:directoryCampaignStatus(r),status:directoryProspectStatus(r)})[key]||'';}
 function buildContactExport(options,context=directoryExportContext){
  if(!context)return {people:[],columns:[],total:0,excluded:0,csv:''};
- const ids=new Set(options.scope==='selected'?context.selected:context.visible),candidates=directorySelection().filter(r=>ids.has(r.directoryContactId)),seen=new Set();
- const people=candidates.filter(r=>{const email=normalizeContactEmail(r.email),campaign=options.purpose==='campaign';if((campaign||!options.includeBlocked)&&outreachBlocked(r))return false;if(campaign&&(directoryCampaignStatus(r)!=='Apto para campaña'||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return false;if((campaign||options.deduplicate)&&email){if(seen.has(email))return false;seen.add(email);}return true;});
- const columns=contactExportFields.filter(([key])=>options.fields.includes(key)||options.purpose==='campaign'&&key==='email').map(([key,label])=>[key,key==='country'&&directoryFilters.project==='froam'?'País de la peña':label]),cell=v=>'"'+String(v??'').replace(/^(\s*)([=+@\t\r-])/,'$1\'$2').replace(/"/g,'""')+'"';
- const csv=[columns.map(([,label])=>cell(label)).join(';'),...people.map(r=>columns.map(([key])=>cell(contactExportValue(r,key))).join(';'))].join('\r\n');
- return {people,columns,total:candidates.length,excluded:candidates.length-people.length,csv};
+ const ids=new Set(options.scope==='selected'?context.selected:context.visible),candidates=directorySelection().filter(r=>ids.has(r.directoryContactId)),seen=new Set();let held=0;
+ const people=candidates.filter(r=>{const email=normalizeContactEmail(r.email),campaign=options.purpose==='campaign';if((campaign||!options.includeBlocked)&&outreachBlocked(r))return false;if(campaign&&(directoryCampaignStatus(r)!=='Apto para campaña'||!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return false;if(campaign&&context.pauses?.[r.directoryContactId]){held++;return false;}if(campaign&&csvContactNeedsPersonalFollowup(r))return false;if((campaign||options.deduplicate)&&email){if(seen.has(email))return false;seen.add(email);}return true;});
+ const columns=contactExportFields.filter(([key])=>options.fields.includes(key)||options.purpose==='campaign'&&key==='email').map(([key,label])=>[key,key==='country'&&directoryFilters.project==='froam'?'País de la peña':label]);
+ const csv=[columns.map(([,label])=>csvSafeCell(label)).join(';'),...people.map(r=>columns.map(([key])=>csvSafeCell(contactExportValue(r,key))).join(';'))].join('\r\n');
+ return {people,columns,total:candidates.length,excluded:candidates.length-people.length,csv,held};
 }
 function readContactExportOptions(){const f=$('contact-export-form');return {scope:f.elements.scope.value,purpose:f.elements.purpose.value,fields:[...f.querySelectorAll('[name="columns"]:checked')].map(i=>i.value),includeBlocked:f.elements.includeBlocked.checked,deduplicate:f.elements.deduplicate.checked};}
-function updateContactExportDialog(){const f=$('contact-export-form');if(!f||!directoryExportContext)return;const campaign=f.elements.purpose.value==='campaign';f.querySelector('.export-work-options').hidden=campaign;const save=campaign&&f.elements.saveCampaign.checked;f.querySelector('.csv-campaign-options').hidden=!campaign;f.querySelector('.csv-campaign-name').hidden=!save;f.querySelector('.csv-campaign-options .sub').hidden=!save;f.elements.campaignName.required=save;const email=f.querySelector('[name="columns"][value="email"]');if(campaign)email.checked=true;email.disabled=campaign;const options=readContactExportOptions(),plan=buildContactExport(options);$('contact-export-rules').textContent=campaign?'Solo aptos para campaña. Sin bajas, «No contactar», emails inválidos ni repetidos.':'Incluye pendientes de revisar y contactos sin email. No envía mensajes.';$('contact-export-summary').textContent=plan.people.length+' de '+plan.total+' contactos · '+plan.columns.length+' campos'+(plan.excluded?' · '+plan.excluded+' excluidos':'');const submit=f.querySelector('[type=submit]');submit.textContent=(save?'Guardar y exportar CSV · ':'Descargar CSV · ')+plan.people.length+' contactos';submit.disabled=directoryExportContext.saving||!plan.people.length||!plan.columns.length;}
-document.addEventListener('change',e=>{if(e.target.closest('#contact-export-form'))updateContactExportDialog();});
+function csvSafeCell(v){return '"'+String(v??'').replace(/^(\s*)([=+@\t\r-])/,'$1\'$2').replace(/"/g,'""')+'"';}
+function csvContactNeedsPersonalFollowup(r){
+ const d=directoryState.contacts.find(c=>c.id===r.directoryContactId)?.data||{};
+ return !['','Sin contactar','Por clasificar','Contactado · sin respuesta'].includes(d.prospectStatus||'')||d.generalStatus==='Contactable más adelante'||
+ (Array.isArray(d.contactInteractions)&&d.contactInteractions.some(a=>['Respuesta recibida','Reunión'].includes(a?.type)));
+}
+function downloadContactsCsv(csv,filename){
+ const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');
+ link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function updateContactExportDialog(){
+ const f=$('contact-export-form'),state=directoryExportContext;if(!f||!state)return;
+ const campaign=f.elements.purpose.value==='campaign',project=f.elements.campaignProject.value;
+ f.querySelector('.export-work-options').hidden=campaign;f.querySelector('.csv-campaign-options').hidden=!campaign;
+ f.elements.campaignName.required=campaign;f.elements.campaignProject.required=campaign;
+ const email=f.querySelector('[name="columns"][value="email"]');if(campaign)email.checked=true;email.disabled=campaign;
+ const plan=buildContactExport(readContactExportOptions(),state);
+ const checking=campaign&&project&&(state.project!==project||!state.pauses);
+ $('contact-export-rules').textContent=campaign?'Excluye bajas, duplicados, contactos en pausa o en seguimiento personal.':'Listado interno. Incluye contactos sin email y pendientes de revisar.';
+ $('contact-export-summary').textContent=campaign&&!project?'Elige el proyecto para comprobar la selección.':
+  checking?(state.pauseError||'Comprobando pausas para este proyecto…'):
+  plan.people.length+' de '+plan.total+' contactos · '+plan.columns.length+' campos'+(plan.excluded?' · '+plan.excluded+' excluidos':'')+(plan.held?' ('+plan.held+' en pausa)':'');
+ const submit=f.querySelector('[type=submit]');submit.textContent=(campaign?'Guardar y exportar CSV · ':'Descargar CSV · ')+(checking||campaign&&!project?'':plan.people.length+' contactos');
+ submit.disabled=state.saving||!plan.people.length||!plan.columns.length||Boolean(campaign&&(!project||checking));
+}
+async function refreshExportCampaignPauses(){
+ const state=directoryExportContext,f=$('contact-export-form');if(!state||!f)return;
+ const project=f.elements.campaignProject.value;
+ if(f.elements.purpose.value!=='campaign'||!project){updateContactExportDialog();return;}
+ if(state.project===project&&state.pauses){updateContactExportDialog();return;}
+ const token={};state.token=token;state.project=project;state.pauses=null;state.pauseError='';
+ updateContactExportDialog();
+ try{
+  const r=await csvCampaignRequest({p_action:'pauses',p_project:project});
+  if(directoryExportContext!==state||state.token!==token)return;
+  state.pauses=r;
+ }catch(e){if(directoryExportContext!==state||state.token!==token)return;state.pauseError=e.message;}
+ updateContactExportDialog();
+}
+document.addEventListener('change',e=>{if(e.target.closest('#contact-export-form')){if(['campaignProject','purpose'].includes(e.target.name))refreshExportCampaignPauses();else updateContactExportDialog();}});
 function csvExportDate(value,iso=false){
  if(!value)return '';const date=new Date(value);if(!Number.isFinite(date.getTime()))return '';
  const parts=Object.fromEntries(new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).map(p=>[p.type,p.value]));
@@ -2534,28 +2572,28 @@ function csvExportDate(value,iso=false){
 }
 function csvCampaignExportLabel(c){return c.exported_at?'CSV exportado el '+esc(csvExportDate(c.exported_at)):'Sin fecha de exportación registrada';}
 async function csvCampaignRequest(args){
- try{return await crmConnection.request('rpc/crm_csv_campaigns',{method:'POST',body:JSON.stringify(args)});}
- catch(error){if(error.code==='PGRST202'||String(error.message).includes('Could not find the function'))throw Error('Activa Campañas ejecutando las consultas 39 y 41 del CRM en Supabase. Puedes seguir descargando el CSV sin guardar la campaña.');if(args.p_action==='save_export'&&error.message==='Acción no válida')throw Error('Ejecuta la consulta 41 en el Supabase del CRM para registrar la exportación. Puedes descargar el CSV sin guardar la campaña.');throw error;}
+ try{return await crmConnection.request('rpc/crm_csv_campaigns_v2',{method:'POST',body:JSON.stringify(args)});}
+ catch(error){if(error.code==='PGRST202'||String(error.message).includes('Could not find the function'))throw Error('Ejecuta la consulta 42 en el Supabase de KairuTech CRM para continuar.');throw error;}
 }
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='contact-export-form')return;e.preventDefault();
  const state=directoryExportContext,f=e.target;if(!state||state.saving||!crmConnection.isSignedIn?.())return;
  const opts=readContactExportOptions(),plan=buildContactExport(opts),error=$('contact-export-error');
  if(!plan.people.length||!plan.columns.length){error.textContent='Selecciona al menos un campo y contactos exportables.';return;}
- const save=opts.purpose==='campaign'&&f.elements.saveCampaign.checked;
+ const save=opts.purpose==='campaign',project=f.elements.campaignProject.value;
+ if(save&&(!project||state.project!==project||!state.pauses)){error.textContent='Elige el proyecto y espera a que se comprueben las pausas.';return;}
  state.saving=true;error.textContent='';const submit=f.querySelector('[type=submit]');submit.disabled=true;
  try{
   if(save){
    const name=f.elements.campaignName.value.trim();if(!name)throw Error('Pon un nombre a la campaña.');
    const recipients=plan.people.map(r=>({id:r.directoryContactId,email:normalizeContactEmail(r.email)}));
-   const signature=JSON.stringify([name,recipients]);
+   const signature=JSON.stringify([name,project,recipients]);
    if(state.signature!==signature){state.signature=signature;state.campaignId=crypto.randomUUID();}
-   const exportRecord=await csvCampaignRequest({p_action:'save_export',p_id:state.campaignId,p_name:name,p_recipients:recipients});
+   const exportRecord=await csvCampaignRequest({p_action:'save_export',p_id:state.campaignId,p_name:name,p_recipients:recipients,p_project:project});
    if(!exportRecord?.exported_at)throw Error('No se pudo confirmar la fecha de exportación.');
   }
   if(directoryExportContext!==state||!crmConnection.isSignedIn?.())return;
-  const url=URL.createObjectURL(new Blob(['\ufeff',plan.csv],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');
-  link.href=url;link.download='KairuTech_contactos_'+today()+'.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadContactsCsv(plan.csv,'KairuTech_contactos_'+today()+'.csv');
   $('contact-export-dialog').close();directoryExportContext=null;
   toast(save?'Exportación registrada · envío pendiente':plan.people.length+' contactos exportados.');
   if(save)try{await load();}catch{toast('Exportación registrada. Actualiza el CRM para ver la fecha en las fichas.');}
@@ -2564,15 +2602,24 @@ document.addEventListener('submit',async e=>{
 });
 function csvCampaignDialog(){
  let dialog=$('csv-campaign-dialog');
- if(!dialog){dialog=document.createElement('dialog');dialog.id='csv-campaign-dialog';dialog.setAttribute('aria-label','Campañas de email');document.body.append(dialog);
-  dialog.addEventListener('click',e=>{const b=e.target.closest('button[data-csv]');if(!b||dialog.querySelector('[aria-busy=true]'))return;
+ if(!dialog){
+  dialog=document.createElement('dialog');dialog.id='csv-campaign-dialog';dialog.setAttribute('aria-label','Campañas de email');document.body.append(dialog);
+  dialog.addEventListener('click',e=>{
+   const b=e.target.closest('button[data-csv]');if(!b||dialog.querySelector('[aria-busy=true]'))return;
    if(b.dataset.csv==='close')dialog.close();
    if(b.dataset.csv==='list')showCsvCampaigns();
    if(b.dataset.csv==='detail')showCsvCampaign(b.dataset.id);
+   if(b.dataset.csv==='csv')exportCsvFollowup(dialog);
+   if(b.dataset.csv==='all'||b.dataset.csv==='none'){
+    dialog.querySelectorAll('input[name=recipient]:not(:disabled)').forEach(i=>i.checked=b.dataset.csv==='all');refreshCsvCampaignCount(dialog);
+   }
   });
   dialog.addEventListener('cancel',e=>{if(dialog.querySelector('[aria-busy=true]'))e.preventDefault();});
   dialog.addEventListener('change',e=>{if(e.target.name==='recipient')refreshCsvCampaignCount(dialog);});
-  dialog.addEventListener('submit',registerCsvCampaign);
+  dialog.addEventListener('submit',async e=>{
+   if(e.target.id==='csv-campaign-confirm')await registerCsvCampaign(e);
+   if(e.target.id==='csv-campaign-project')await assignCsvCampaignProject(e);
+  });
  }
  if(!dialog.open)dialog.showModal();return dialog;
 }
@@ -2584,46 +2631,103 @@ async function showCsvCampaigns(){
  try{
   const campaigns=await csvCampaignRequest({p_action:'list'});
   if(!d.open||d.firstElementChild!==initial)return;
-  d.innerHTML=csvCampaignHead('Campañas guardadas')+'<p class="sub">Solo cuentan los envíos que registres después de hacer el mailing.</p>'+
-    (campaigns.length?'<div class="csv-campaign-list">'+campaigns.map(c=>'<div class="record"><div><strong>'+esc(c.name)+'</strong><p class="sub">' +csvCampaignExportLabel(c)+'</p><p class="sub">'+(c.sent_at?esc(c.result?.registered||0)+' envíos registrados · '+esc(c.sent_at):esc(c.total)+' destinatarios · Envío pendiente')+'</p></div><button type="button" data-csv="detail" data-id="'+esc(c.id)+'">'+(c.sent_at?'Ver registro':'Registrar envío')+'</button></div>').join('')+'</div>':'<p>Aún no hay campañas. En Exportar CSV elige «Campaña de email» y marca «Guardar selección como campaña».</p>');
+  d.innerHTML=csvCampaignHead('Campañas guardadas')+'<p class="sub">Solo cuentan los emails enviados fuera del CRM y registrados después.</p>'+
+    (campaigns.length?'<div class="csv-campaign-list">'+campaigns.map(c=>'<div class="record"><div><strong>'+esc(c.name)+'</strong><p class="sub">'+esc(c.project_name||'Falta asignar proyecto')+' · '+csvCampaignExportLabel(c)+'</p><p class="sub">'+esc(c.emails)+' emails · '+esc(c.reached)+' de '+esc(c.total)+' contactos · '+esc(c.batches)+' tandas</p></div><button type="button" data-csv="detail" data-id="'+esc(c.id)+'">Abrir campaña</button></div>').join('')+'</div>':'<p>Aún no hay campañas. En «Exportar contactos», elige «Campaña de email».</p>');
  }catch(e){if(d.open&&d.firstElementChild===initial)d.innerHTML=csvCampaignHead('Campañas guardadas')+'<p class="error" role="alert">'+esc(e.message)+'</p>';}
 }
-async function showCsvCampaign(id){
+const csvCampaignReason={
+ ineligible:'No disponible o ya no apto para esta campaña.',
+ manual:'Seguimiento personal. Fuera de la campaña.',
+ pause:'En pausa para este proyecto',
+ today:'Ya tiene un envío registrado hoy.',
+ limit:'Máximo de cuatro correos en esta campaña.'
+};
+async function showCsvCampaign(id,notice=''){
  const d=csvCampaignDialog();d.innerHTML=csvCampaignHead('Campañas guardadas',true)+'<p class="sub">Cargando selección…</p>';
  const initial=d.firstElementChild;
  try{
   const c=await csvCampaignRequest({p_action:'detail',p_id:id});if(!d.open||d.firstElementChild!==initial)return;
-  if(c.sent_at){d.innerHTML=csvCampaignHead('Envío registrado',true)+'<h3>'+esc(c.name)+'</h3><p class="sub">'+csvCampaignExportLabel(c)+'</p><p>'+esc(c.result.registered)+' envíos registrados el '+esc(c.sent_at)+' · '+esc(c.result.excluded)+' excluidos.</p>';return;}
-  d.innerHTML=csvCampaignHead('Registrar envío',true)+'<h3>'+esc(c.name)+'</h3><p class="sub">'+csvCampaignExportLabel(c)+'</p>'+
-   '<form id="csv-campaign-confirm" data-id="'+esc(c.id)+'"><div class="fields"><label>Fecha real del envío<input required type="date" name="date" max="'+today()+'" value="'+today()+'"></label><label>Canal<input value="Email" readonly></label></div>'+
-   '<p class="sub">Desmarca a quienes no enviaste el correo. Solo los seleccionados tendrán un «Email enviado» en su historial. Esta acción no envía nada.</p><div class="csv-campaign-list" role="group" aria-label="Destinatarios">'+
-   c.people.map(r=>'<label class="csv-campaign-person"><input type="checkbox" name="recipient" value="'+esc(r.id)+'"'+(r.eligible?' checked':' disabled')+'><span><strong>'+esc(r.name)+'</strong><small>'+esc([r.account,r.email].filter(Boolean).join(' · '))+'</small>'+(!r.eligible?'<small>No disponible o ya no apto para esta campaña.</small>':'')+'</span></label>').join('')+'</div>'+
-   '<label>Seguimiento opcional<input type="date" name="followUp" min="'+today()+'"></label><p class="sub">Solo se añade si no había fecha de seguimiento.</p><p id="csv-campaign-count" role="status"></p><p class="error" role="alert"></p>'+
-   '<div class="chips"><button type="button" data-csv="list">Cancelar</button><button type="submit" class="primary">Registrar envíos</button></div></form>';
+  d.csvCampaign=c;
+  const title='<h3>'+esc(c.name)+'</h3><p class="sub">'+esc(c.project_name||'Sin proyecto')+' · '+csvCampaignExportLabel(c)+'</p>';
+  const reached=c.people.filter(r=>r.emails>0).length,emails=c.people.reduce((sum,r)=>sum+r.emails,0);
+  const stats='<p><strong>'+esc(emails+(c.legacy_total||0))+' emails</strong> · '+esc(reached)+' de '+esc(c.people.length)+' contactos · '+esc(c.batches.length)+' tandas</p>'+
+   (c.legacy_total?'<p class="sub">Había '+esc(c.legacy_total)+' envíos registrados antes de esta actualización, sin detalle por contacto disponible.</p>':'')+
+   (c.batches.length?'<details><summary>Historial de tandas</summary><ul>'+c.batches.map(b=>'<li>'+esc(csvExportDate(b.sent_on))+' · '+esc(b.emails)+' emails</li>').join('')+'</ul></details>':'');
+  if(!c.project_id){
+   d.innerHTML=csvCampaignHead('Campaña',true)+title+stats+'<form id="csv-campaign-project" data-id="'+esc(c.id)+'"><p class="sub">Esta campaña se creó antes de registrar el proyecto. Asígnalo para aplicar las pausas sin afectar a los demás.</p><label>Proyecto<select name="campaignProject" required>'+opts(contactProjectOptions(),'', 'Elegir proyecto')+'</select></label><p class="error" role="alert"></p><button class="primary" type="submit">Guardar proyecto</button></form>';
+   return;
+  }
+  const eligible=c.people.filter(r=>!r.reason).length;
+  d.innerHTML=csvCampaignHead('Campaña',true)+title+stats+
+   (notice?'<p role="status">'+esc(notice)+'</p>':'')+
+   '<form id="csv-campaign-confirm" data-id="'+esc(c.id)+'"><p class="sub">Elige a quién vas a escribir para preparar otro CSV, o a quién ya escribiste para registrar una tanda. El CRM no envía correos.</p>'+
+   '<div class="chips"><button type="button" data-csv="all"'+(eligible?'':' disabled')+'>Seleccionar aptos</button><button type="button" data-csv="none"'+(eligible?'':' disabled')+'>Quitar selección</button></div>'+
+   '<div class="csv-campaign-list" role="group" aria-label="Destinatarios">'+
+   c.people.map(r=>{
+    const log=r.sent_dates?.map(x=>csvExportDate(x)).join(', ')||'Sin envíos';
+    const reason=r.reason==='pause'?'En pausa hasta el '+csvExportDate(r.pause_until)+' para este proyecto.':csvCampaignReason[r.reason]||'';
+    return '<label class="csv-campaign-person"><input type="checkbox" name="recipient" value="'+esc(r.id)+'"'+(r.reason?' disabled':'')+'><span><strong>'+esc(r.name)+'</strong><small>'+esc([r.account,r.email].filter(Boolean).join(' · '))+'</small><small>'+esc(r.emails)+' de 4 correos · '+esc(log)+'</small>'+(reason?'<small>'+esc(reason)+'</small>':'')+'</span></label>';
+   }).join('')+'</div>'+
+   '<p id="csv-campaign-count" role="status"></p><div class="chips"><button type="button" data-csv="csv" disabled>Descargar CSV de la selección</button></div>'+
+   '<div class="fields"><label>Fecha real del envío<input required type="date" name="date" max="'+today()+'" value="'+today()+'"></label><label>Próximo contacto · opcional<input type="date" name="followUp" min="'+today()+'"></label></div>'+
+   '<p class="sub">Tras cuatro correos en esta campaña, la persona queda en pausa durante tres meses para todo este proyecto.</p><p class="error" role="alert"></p>'+
+   '<button type="submit" class="primary" disabled>Registrar tanda</button></form>';
   refreshCsvCampaignCount(d);
- }catch(e){if(d.open&&d.firstElementChild===initial)d.innerHTML=csvCampaignHead('Registrar envío',true)+'<p class="error" role="alert">'+esc(e.message)+'</p>';}
+ }catch(e){if(d.open&&d.firstElementChild===initial)d.innerHTML=csvCampaignHead('Campaña',true)+'<p class="error" role="alert">'+esc(e.message)+'</p>';}
 }
+function csvCampaignSelected(f){return [...f.querySelectorAll('input[name=recipient]:checked:not(:disabled)')].map(i=>i.value);}
 function refreshCsvCampaignCount(d){
  const f=d.querySelector('#csv-campaign-confirm');if(!f)return;
- const count=f.querySelectorAll('input[name=recipient]:checked:not(:disabled)').length;
- $('csv-campaign-count').textContent=count+' de '+f.querySelectorAll('input[name=recipient]').length+' destinatarios seleccionados';
+ const count=csvCampaignSelected(f).length;
+ $('csv-campaign-count').textContent=count+(count===1?' contacto seleccionado':' contactos seleccionados');
  const b=f.querySelector('[type=submit]');b.textContent='Registrar '+count+(count===1?' envío':' envíos');b.disabled=!count;
+ f.querySelector('[data-csv=csv]').disabled=!count;
+}
+function lockCsvCampaignForm(f){
+ const controls=[...f.querySelectorAll('input:not(:disabled),button:not(:disabled),select:not(:disabled)')];
+ controls.forEach(i=>i.disabled=true);f.setAttribute('aria-busy','true');
+ return ()=>{controls.forEach(i=>i.disabled=false);f.removeAttribute('aria-busy');};
+}
+async function assignCsvCampaignProject(e){
+ e.preventDefault();const f=e.target;
+ if(f.getAttribute('aria-busy')==='true'||!crmConnection.isSignedIn?.())return;
+ const project=f.elements.campaignProject.value;
+ const err=f.querySelector('.error');err.textContent='';
+ const unlock=lockCsvCampaignForm(f);
+ try{await csvCampaignRequest({p_action:'assign_project',p_id:f.dataset.id,p_project:project});await showCsvCampaign(f.dataset.id);}
+ catch(e){err.textContent=e.message;}finally{unlock();}
+}
+async function exportCsvFollowup(d){
+ const f=d.querySelector('#csv-campaign-confirm');if(!f||!crmConnection.isSignedIn?.())return;
+ const ids=csvCampaignSelected(f);if(!ids.length)return;
+ const set=new Set(ids),rows=d.csvCampaign.people.filter(p=>set.has(p.id));
+ const csv=[['Nombre','Email','Cuenta'],...rows.map(r=>[r.name,r.email,r.account])].map(line=>line.map(csvSafeCell).join(';')).join('\r\n');
+ const err=f.querySelector('.error');err.textContent='';const unlock=lockCsvCampaignForm(f);
+ try{
+  const record=await csvCampaignRequest({p_action:'export_followup',p_id:f.dataset.id,p_contact_ids:ids});
+  if(!d.open||!crmConnection.isSignedIn?.())return;
+  downloadContactsCsv(csv,'KairuTech_campana_'+today()+'.csv');
+  // Mantiene la selección a mano para registrar la misma tanda tras el envío externo.
+  d.csvCampaign.exported_at=record.exported_at;
+  const sub=d.querySelector('h3 + .sub');if(sub)sub.textContent=(d.csvCampaign.project_name||'')+' · CSV exportado el '+csvExportDate(d.csvCampaign.exported_at);
+  toast('CSV de campaña exportado. No se ha registrado ningún envío.');
+  await load();
+ }catch(e){err.textContent=e.message;}finally{unlock();}
 }
 async function registerCsvCampaign(e){
- const f=e.target;if(f.id!=='csv-campaign-confirm')return;e.preventDefault();
+ const f=e.target;e.preventDefault();
  if(f.getAttribute('aria-busy')==='true'||!crmConnection.isSignedIn?.())return;
- const ids=[...f.querySelectorAll('input[name=recipient]:checked:not(:disabled)')].map(i=>i.value);
- if(!ids.length)return;
+ const ids=csvCampaignSelected(f);if(!ids.length)return;
  const err=f.querySelector('.error');err.textContent='';
- const values={p_action:'register',p_id:f.dataset.id,p_contact_ids:ids,p_date:f.elements.date.value,p_follow_up:f.elements.followUp.value||null};
- const controls=[...f.querySelectorAll('input:not(:disabled),button:not(:disabled)')];controls.forEach(i=>i.disabled=true);f.setAttribute('aria-busy','true');
+ const date=f.elements.date.value,followUp=f.elements.followUp.value||null;
+ const signature=JSON.stringify([ids,date,followUp]);if(f.batchSignature!==signature){f.batchSignature=signature;f.batchId=crypto.randomUUID();}
+ const unlock=lockCsvCampaignForm(f);
  try{
-  const r=await csvCampaignRequest(values),d=$('csv-campaign-dialog');
-  if(!d?.open||!crmConnection.isSignedIn?.())return;
-  d.innerHTML=csvCampaignHead('Envío registrado',true)+'<p role="status"><strong>'+esc(r.registered)+(r.registered===1?' envío registrado':' envíos registrados')+'</strong> · '+esc(r.excluded)+' excluidos.</p>';
-  try{await load();}catch{toast('Envío registrado. Actualiza el CRM para ver los historiales.');}
- }catch(e){err.textContent=e.message;controls.forEach(i=>i.disabled=false);}
- finally{f.removeAttribute('aria-busy');}
+  const r=await csvCampaignRequest({p_action:'register',p_id:f.dataset.id,p_contact_ids:ids,p_date:date,p_follow_up:followUp,p_batch:f.batchId});
+  if(!$('csv-campaign-dialog')?.open||!crmConnection.isSignedIn?.())return;
+  await showCsvCampaign(f.dataset.id,r.registered+(r.registered===1?' envío registrado.':' envíos registrados.')+(r.paused?' '+r.paused+' en pausa para este proyecto.':''));
+  await load();
+ }catch(e){err.textContent=e.message;}finally{unlock();}
 }
 
 document.addEventListener('change',e=>{const key=e.target.dataset.relationship||e.target.dataset.contactProfile;if(key==='nextContact'){const wrapper=e.target.closest('.relationship-fields'),selector=e.target.hasAttribute('data-contact-profile')?'data-contact-profile':'data-relationship',last=wrapper?.querySelector('['+selector+'="lastInteraction"]'),original=JSON.parse(wrapper?.dataset.originalProfile||'{}');if(!last)return;if(e.target.value&&e.target.value!==String(original.nextContact||'')){last.value=today();wrapper.dataset.autoInteraction=today();}else if(wrapper.dataset.autoInteraction&&last.value===wrapper.dataset.autoInteraction){last.value=original.lastInteraction||'';delete wrapper.dataset.autoInteraction;}}});
