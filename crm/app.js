@@ -981,6 +981,8 @@ document.addEventListener('click',async e=>{
   if(action==='directory-new'){showDirectoryContact();return;}
   if(action==='directory-project-open'){directoryFilters={project:projectIds[project]};contactView='all';selectedDirectoryContacts.clear();jump('directory');return;}
   if(action==='prospect-age'){prospectAge=key;selectedDirectoryContacts.clear();render();return;}
+  if(action==='campaign-bulk-open'){openCampaignBulkReview();return;}
+  if(action==='campaign-bulk-close'){closeCampaignBulkReview();return;}
   if(action==='directory-export'){exportDirectoryContacts();return;}
   if(action==='csv-campaigns'){showCsvCampaigns();return;}
   if(action==='contact-export-close'){if(!directoryExportContext?.saving){$('contact-export-dialog')?.close();directoryExportContext=null;}return;}
@@ -1049,12 +1051,12 @@ addEventListener('crm-ready',()=>load());
 addEventListener('crm-locked',()=>{
  toggleMobileMenu(false);
   trashGeneration++;trashBatches=[];trashError='';trashBusy=false;
-  rows=[];directoryContactTrash=[];directoryContactTrashError='';directoryState={accounts:[],contacts:[],links:[]};directoryReady=false;directoryEditing=null;selectedDirectoryContacts.clear();contactInteraction=null;directoryExportContext=null;$('contact-export-dialog')?.remove();$('csv-campaign-dialog')?.remove();$('contact-interaction-dialog')?.close();directoryFilters={query:'',account:'',country:''};contactView='all';prospectDisplay='people';prospectTimingFilter='';$('directory-dialog')?.close();relationshipEdit=null;relationshipFilters={};$('relationship-dialog')?.close();loadWarnings=[];lifecycle={projects:[],history:[]};arrivalDates.clear();showArchivedProjects=false;editor=null;operation=null;quickState=null;error='';
+  rows=[];directoryContactTrash=[];directoryContactTrashError='';directoryState={accounts:[],contacts:[],links:[]};directoryReady=false;directoryEditing=null;selectedDirectoryContacts.clear();contactInteraction=null;directoryExportContext=null;$('contact-export-dialog')?.remove();$('csv-campaign-dialog')?.remove();campaignBulkReview=null;$('campaign-bulk-dialog')?.remove();$('contact-interaction-dialog')?.close();directoryFilters={query:'',account:'',country:''};contactView='all';prospectDisplay='people';prospectTimingFilter='';$('directory-dialog')?.close();relationshipEdit=null;relationshipFilters={};$('relationship-dialog')?.close();loadWarnings=[];lifecycle={projects:[],history:[]};arrivalDates.clear();showArchivedProjects=false;editor=null;operation=null;quickState=null;error='';
   $('page').textContent='Inicia sesión para consultar el CRM.';
   $('modal-content').textContent='';
 });
 setInterval(()=>{
-  if(view!=='quick'&&crmConnection.isSignedIn()&&!document.hidden&&!$('modal').open&&!document.querySelector('#relationship-dialog[open],#directory-dialog[open],#contact-interaction-dialog[open],#contact-export-dialog[open],#csv-campaign-dialog[open]')&&!document.activeElement?.matches('input,select,textarea'))load();
+  if(view!=='quick'&&crmConnection.isSignedIn()&&!document.hidden&&!$('modal').open&&!document.querySelector('#relationship-dialog[open],#directory-dialog[open],#contact-interaction-dialog[open],#contact-export-dialog[open],#csv-campaign-dialog[open],#campaign-bulk-dialog[open]')&&!document.activeElement?.matches('input,select,textarea'))load();
 },60000);
 
 
@@ -2151,7 +2153,7 @@ function directorySelection(ignoreStatus=false){
 function directoryAccountSector(r){const a=directoryState.accounts.find(a=>a.id===r.account.directoryAccountId);return a?.data.sector||directoryState.links.filter(l=>l.accountId===a?.id).map(l=>get(l.recordId)?.data.sector).find(Boolean)||'';}
 function directoryCampaignStatus(r){return directoryState.contacts.find(c=>c.id===r.directoryContactId)?.data.emailCampaignStatus||'Pendiente de revisar';}
 function directoryProspectViews(){if(contactView!=='prospects')return '';const people=directoryRelationships().filter(directoryIsProspect);return '<div class="chips prospect-age-views">'+[['all','Todos los prospectos'],['three','Sin contactar en 3 meses'],['six','Sin contactar en 6 meses'],['none','Sin interacción registrada'],['week','Esta semana y vencidos']].map(([key,label])=>button('prospect-age',label+' ('+people.filter(r=>prospectAgeMatches(r,key)).length+')','data-key="'+key+'"',prospectAge===key?'selected':'')).join('')+'</div>';}
-function directoryView(){if(!directoryReady)return head('Contactos','Ejecuta la consulta 33 en Supabase y pulsa Actualizar.');const entities=directoryRelationships(),people=directoryBaseSelection(),select=(key,label,values)=>'<label>'+label+'<select data-directory-filter="'+key+'">'+opts(values,directoryFilters[key]||'','Todos')+'</select></label>';return head('Contactos','Directorio común. En «Prospectos sin oportunidad» puedes hacer seguimiento antes de vincular una ficha a un proyecto.','<div class="top-actions">'+button('csv-campaigns','Campañas guardadas')+button('directory-account-new','＋ Nueva cuenta')+button('directory-new','＋ Nuevo contacto','','primary')+'</div>')+directoryQuickViews()+directoryProspectViews()+prospectDisplayControls()+'<section class="card"><div class="filters"><label class="filter-search">Buscar<input type="search" data-directory-filter="query" value="'+esc(directoryFilters.query)+'" placeholder="Nombre, email, cuenta o departamento"></label>'+select('account','Cuenta',directoryState.accounts.map(a=>[a.id,a.data.name]))+select('project','Proyecto',[['__none__','Sin proyecto'],...projects.filter(p=>p!=='FROAM'||froamRegistered()||entities.some(r=>r.projects.includes(p))).map(p=>[projectIds[p],p])])+select('country','País',[...new Set(directoryState.accounts.map(a=>a.data.country).filter(Boolean))].sort())+select('sector','Sector',[...new Set(entities.filter(r=>r.kind==='contact').map(directoryAccountSector).filter(Boolean))].sort())+select('department','Departamento',[...new Set(entities.filter(r=>r.kind==='contact').map(r=>r.department).filter(Boolean))].sort())+select('status','Estado del contacto',prospectStatuses.map(status=>[status,status+' ('+directorySelection(true).filter(r=>directoryProspectStatus(r)===status).length+')']))+select('campaign','Estado de email',emailCampaignStatuses)+'</div><div class="chips"><label>Ordenar<select id="directory-sort">'+opts([['next','Próximo contacto'],['last','Última interacción más antigua'],['name','Nombre']],directorySort)+'</select></label>'+button('directory-export','Exportar contactos')+'<span id="directory-export-count" class="sub"></span></div><p class="sub">Selecciona contactos o exporta los resultados filtrados. Elige los campos antes de descargar.</p><div id="directory-results">'+directoryResults(people)+'</div><details><summary>Cuentas independientes ('+directoryState.accounts.length+')</summary>'+entities.filter(a=>a.kind==='account').map(a=>'<div class="record"><div><strong>'+esc(a.name)+'</strong><p class="sub">'+esc(a.country||'Sin país')+' · '+a.contacts.length+' contactos</p></div>'+button('directory-account-edit','Abrir cuenta','data-id="'+esc(a.directoryAccountId)+'"')+'</div>').join('')+'</details></section>';}
+function directoryView(){if(!directoryReady)return head('Contactos','Ejecuta la consulta 33 en Supabase y pulsa Actualizar.');const entities=directoryRelationships(),people=directoryBaseSelection(),select=(key,label,values)=>'<label>'+label+'<select data-directory-filter="'+key+'">'+opts(values,directoryFilters[key]||'','Todos')+'</select></label>';return head('Contactos','Directorio común. En «Prospectos sin oportunidad» puedes hacer seguimiento antes de vincular una ficha a un proyecto.','<div class="top-actions">'+button('csv-campaigns','Campañas guardadas')+button('directory-account-new','＋ Nueva cuenta')+button('directory-new','＋ Nuevo contacto','','primary')+'</div>')+directoryQuickViews()+directoryProspectViews()+prospectDisplayControls()+'<section class="card"><div class="filters"><label class="filter-search">Buscar<input type="search" data-directory-filter="query" value="'+esc(directoryFilters.query)+'" placeholder="Nombre, email, cuenta o departamento"></label>'+select('account','Cuenta',directoryState.accounts.map(a=>[a.id,a.data.name]))+select('project','Proyecto',[['__none__','Sin proyecto'],...projects.filter(p=>p!=='FROAM'||froamRegistered()||entities.some(r=>r.projects.includes(p))).map(p=>[projectIds[p],p])])+select('country','País',[...new Set(directoryState.accounts.map(a=>a.data.country).filter(Boolean))].sort())+select('sector','Sector',[...new Set(entities.filter(r=>r.kind==='contact').map(directoryAccountSector).filter(Boolean))].sort())+select('department','Departamento',[...new Set(entities.filter(r=>r.kind==='contact').map(r=>r.department).filter(Boolean))].sort())+select('status','Estado del contacto',prospectStatuses.map(status=>[status,status+' ('+directorySelection(true).filter(r=>directoryProspectStatus(r)===status).length+')']))+select('campaign','Estado de email',emailCampaignStatuses)+'</div><div class="chips"><label>Ordenar<select id="directory-sort">'+opts([['next','Próximo contacto'],['last','Última interacción más antigua'],['name','Nombre']],directorySort)+'</select></label>'+button('directory-export','Exportar contactos')+button('campaign-bulk-open','Marcar seleccionados como aptos','id="campaign-bulk-open" disabled')+'<span id="directory-export-count" class="sub"></span></div><p class="sub">Selecciona contactos o exporta los resultados filtrados. Elige los campos antes de descargar.</p><div id="directory-results">'+directoryResults(people)+'</div><details><summary>Cuentas independientes ('+directoryState.accounts.length+')</summary>'+entities.filter(a=>a.kind==='account').map(a=>'<div class="record"><div><strong>'+esc(a.name)+'</strong><p class="sub">'+esc(a.country||'Sin país')+' · '+a.contacts.length+' contactos</p></div>'+button('directory-account-edit','Abrir cuenta','data-id="'+esc(a.directoryAccountId)+'"')+'</div>').join('')+'</details></section>';}
 function prospectDisplayControls(){
  if(contactView!=='prospects')return '';
  return '<div class="chips prospect-display" role="group" aria-label="Agrupar prospectos">'+
@@ -2356,7 +2358,77 @@ document.addEventListener('click',e=>{const button=e.target.closest('[data-accou
 
 function directoryExportRows(){const seen=new Set(),result=[];for(const r of directorySelection()){if(!selectedDirectoryContacts.has(r.directoryContactId)||outreachBlocked(r)||directoryCampaignStatus(r)!=='Apto para campaña')continue;const email=normalizeContactEmail(r.email);if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||seen.has(email))continue;seen.add(email);const d=directoryState.contacts.find(c=>c.id===r.directoryContactId).data;result.push([d.firstName||(!d.lastName?d.name:'' )||'',d.lastName||'',email,r.account.name,d.role||'',r.department||'',r.account.country,r.account.province,r.account.autonomousCommunity,directoryAccountSector(r),r.profile.lastInteraction,r.profile.nextContact,r.source]);}return result;}
 function directoryExportCSV(){const cell=v=>'"'+String(v??'').replace(/^(\s*)([=+@\t\r-])/,'$1\'$2').replace(/"/g,'""')+'"';return [['Nombre','Apellidos','Email','Cuenta','Cargo','Departamento','País','Provincia','Comunidad Autónoma','Sector','Última interacción','Próximo contacto','Fuente'],...directoryExportRows()].map(row=>row.map(cell).join(';')).join('\r\n');}
-function updateDirectoryExportCount(){const el=$('directory-export-count');if(el)el.textContent=directorySelection().filter(r=>selectedDirectoryContacts.has(r.directoryContactId)).length+' contactos seleccionados';}
+function updateDirectoryExportCount(){const el=$('directory-export-count'),bulk=$('campaign-bulk-open');if(!el&&!bulk)return;const n=directorySelection().filter(r=>selectedDirectoryContacts.has(r.directoryContactId)).length;if(el)el.textContent=n+' contactos seleccionados';if(bulk)bulk.disabled=!n;}
+let campaignBulkReview=null;
+const campaignBulkStatus={ready:'Se marcará como apto',already:'Ya apto',blocked:'Baja o No contactar',invalid:'Sin email válido',duplicate:'Email duplicado',unavailable:'No disponible'};
+const campaignBulkExcluded={already:'ya aptos',blocked:'bajas o No contactar',invalid:'sin email válido',duplicate:'duplicados',unavailable:'no disponibles'};
+function campaignBulkRequest(action,ids,reviewed){
+ return crmConnection.request('rpc/crm_csv_campaign_eligibility',{method:'POST',
+  body:JSON.stringify({p_action:action,p_ids:ids,...(reviewed?{p_reviewed:reviewed}:{})})})
+  .catch(e=>{if(['PGRST202','42883'].includes(e.code))throw Error('Activa esta función ejecutando la consulta 40 en el Supabase del CRM.');throw e;});
+}
+function closeCampaignBulkReview(){
+ if(campaignBulkReview?.saving)return;
+ $('campaign-bulk-dialog')?.close();campaignBulkReview=null;
+}
+async function openCampaignBulkReview(){
+ if(!directoryReady||!crmConnection.isSignedIn?.())return;
+ const ids=directorySelection().filter(r=>selectedDirectoryContacts.has(r.directoryContactId)).map(r=>r.directoryContactId);
+ if(!ids.length){toast('Selecciona al menos un contacto visible de la lista.');return;}
+ if(ids.length>2000){toast('Selecciona como máximo 2000 contactos en cada lote.');return;}
+ let dialog=$('campaign-bulk-dialog');
+ if(!dialog){
+  dialog=document.createElement('dialog');dialog.id='campaign-bulk-dialog';
+  dialog.setAttribute('aria-labelledby','campaign-bulk-title');
+  dialog.addEventListener('cancel',e=>{if(campaignBulkReview?.saving)e.preventDefault();else campaignBulkReview=null;});
+  document.body.append(dialog);
+ }
+ const state={saving:false,ready:[]};campaignBulkReview=state;
+ const heading='<h2 id="campaign-bulk-title">Marcar seleccionados como aptos</h2>';
+ dialog.innerHTML=heading+'<p role="status">Comprobando '+ids.length+' contactos…</p>'+button('campaign-bulk-close','Cancelar');
+ if(!dialog.open)dialog.showModal();
+ try{
+  const review=await campaignBulkRequest('preview',ids);
+  if(campaignBulkReview!==state||!dialog.open)return;
+  state.ready=review.filter(r=>r.status==='ready');
+  const excluded=Object.entries(campaignBulkExcluded).map(([k,label])=>[review.filter(r=>r.status===k).length,label]).filter(([n])=>n)
+    .map(([n,label])=>n+' '+label).join(' · ');
+  const sorted=[...review].sort((a,b)=>Number(b.status==='ready')-Number(a.status==='ready')||a.account.localeCompare(b.account,'es')||a.name.localeCompare(b.name,'es'));
+  dialog.innerHTML=heading+'<form id="campaign-bulk-form"><p><strong>'+state.ready.length+' de '+review.length+' seleccionados</strong> se marcarán como aptos.</p>'+
+    (excluded?'<p class="sub">Sin cambios: '+esc(excluded)+'.</p>':'')+
+    '<p class="sub">Esto solo cambia el estado de email. No envía correos ni registra interacciones.</p>'+
+    '<ul class="csv-campaign-list campaign-bulk-list" aria-label="Detalle de los contactos">'+sorted.map(r=>'<li class="record"><div><strong>'+esc(r.name)+'</strong><p class="sub">'+esc([r.account,r.email].filter(Boolean).join(' · '))+'</p></div><small>'+esc(campaignBulkStatus[r.status]||'No disponible')+'</small></li>').join('')+'</ul>'+
+    (state.ready.length?'<label class="campaign-bulk-check"><input type="checkbox" name="reviewed" required> He revisado el lote y confirmo que estos destinatarios pueden recibir la campaña.</label>':'')+
+    '<p class="error" role="alert"></p><div class="chips">'+button('campaign-bulk-close',state.ready.length?'Cancelar':'Cerrar')+
+    (state.ready.length?'<button class="primary" type="submit" disabled>Marcar '+state.ready.length+' como aptos</button>':'')+'</div></form>';
+ }catch(e){if(campaignBulkReview===state&&dialog.open)dialog.innerHTML=heading+'<p class="error" role="alert">'+esc(e.message)+'</p>'+button('campaign-bulk-close','Cerrar');}
+}
+document.addEventListener('change',e=>{
+ if(e.target.matches('#campaign-bulk-form [name=reviewed]')){
+  e.target.form.querySelector('[type=submit]').disabled=!e.target.checked||campaignBulkReview?.saving===true;
+ }
+});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='campaign-bulk-form')return;
+ e.preventDefault();
+ const f=e.target,state=campaignBulkReview;
+ if(!state||state.saving||!state.ready.length||!f.elements.reviewed?.checked||!crmConnection.isSignedIn?.())return;
+ state.saving=true;
+ const error=f.querySelector('.error');error.textContent='';
+ f.querySelectorAll('input,button').forEach(el=>el.disabled=true);
+ const reviewed=state.ready.map(r=>({id:r.id,version:r.version,account_version:r.account_version,email:r.email}));
+ try{
+  const result=await campaignBulkRequest('apply',reviewed.map(r=>r.id),reviewed);
+  if(campaignBulkReview!==state||!crmConnection.isSignedIn?.())return;
+  state.saving=false;closeCampaignBulkReview();await load();toast(result.updated+' contactos marcados como aptos. No se ha enviado nada.');
+ }catch(err){
+  if(campaignBulkReview!==state||!f.isConnected)return;
+  error.textContent=err.message;
+  f.querySelectorAll('input,button').forEach(el=>el.disabled=false);
+  f.elements.reviewed.checked=false;f.querySelector('[type=submit]').disabled=true;
+ }finally{state.saving=false;}
+});
+
 function exportDirectoryContacts(){
  if(!directoryReady)return;const visible=directorySelection(),selected=visible.filter(r=>selectedDirectoryContacts.has(r.directoryContactId));if(!visible.length){toast('No hay contactos en esta vista.');return;}
  directoryExportContext={visible:visible.map(r=>r.directoryContactId),selected:selected.map(r=>r.directoryContactId),saving:false};
