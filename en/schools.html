@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-site lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,13 +9,13 @@
   <meta property="og:description" content="A short, school-friendly page about screen-free audio storytelling in Early Years and early primary education.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://kairu.tech/og-image.jpg">
-  <link rel="icon" href="/favicon.ico">
+  <link rel="icon" href="/assets/brand/star.svg">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = { theme: { extend: { colors: { kairu: {
-      50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',
-      500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a8a'
+      50:'#edf7f4',100:'#d5eee8',200:'#b2ded6',300:'#88cfc4',400:'#58bdb3',
+      500:'#087f80',600:'#056568',700:'#053e46',800:'#073741',900:'#081f30'
     }}}}};
   </script>
 
@@ -28,6 +28,7 @@
     }
     .container-narrow { max-width: 1100px; }
   </style>
+<link rel="stylesheet" href="../assets/brand/theme.css?v=2">
 </head>
 
 <body class="antialiased text-slate-800 bg-gradient-to-b from-white to-slate-50">
@@ -71,7 +72,7 @@
 </header>
 
 <!-- HERO -->
-<section class="relative overflow-hidden">
+<section data-intro class="relative overflow-hidden">
   <div class="mx-auto px-4 sm:px-6 pt-16 pb-10 container-narrow">
     <div class="grid md:grid-cols-2 gap-10 items-start">
 
@@ -108,7 +109,8 @@
 
       <!-- Right hero card -->
       <div class="card p-6">
-        <h2 class="text-lg font-semibold">What we are exploring</h2>
+        <div class="art sector-detail"><figure><img class="layers" src="/assets/brand/layers.jpg" alt=""><figcaption><a href="https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=1600&amp;q=85">Unsplash</a></figcaption></figure></div>
+<h2 class="text-lg font-semibold">What we are exploring</h2>
 
         <ul class="mt-4 space-y-3 text-sm text-slate-700">
           <li>

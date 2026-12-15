@@ -78,9 +78,17 @@
   return value;
  }
  function number(input,percentage=false){
-  let s=String(input).trim().replace(/\s/g,'');const percent=s.endsWith('%');if(percent)s=s.slice(0,-1);
-  s=s.replace(/(?:EUR|USD|GBP|MXN|CLP|BRL|COP|PEN|€|\$|£)/gi,'');
-  if(s.includes(',')&&s.includes('.')){const decimal=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.';s=s.replace(decimal===','?/\./g:/,/g,'').replace(',','.');}
+  let s=String(input).trim();
+  if(s.endsWith('%')){
+   if(!percentage)throw Error('Un importe no admite porcentajes');
+   s=s.slice(0,-1).trim();
+  }
+  if(!percentage)s=s.replace(/^(?:EUR|USD|GBP|MXN|CLP|BRL|COP|PEN|€|\$|£)|(?:EUR|USD|GBP|MXN|CLP|BRL|COP|PEN|€|\$|£)$/i,'').trim();
+  if(/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/.test(s)){
+   s=s.replace(/\s/g,'').replace(',','.');
+   if(s.includes('.')&&s.split('.')[1].length===3)throw Error('Separador ambiguo');
+  }
+  if(s.includes(',')&&s.includes('.')){if(!/^(?:\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+\.\d+)$/.test(s))throw Error('Número no válido');const decimal=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.';s=s.replace(decimal===','?/\./g:/,/g,'').replace(',','.');}
   else if(s.includes(',')){if((s.match(/,/g)||[]).length>1){if(!/^\d{1,3}(,\d{3})+$/.test(s))throw Error('Número no válido');s=s.replace(/,/g,'');}else s=s.replace(',','.');}
   else if(!percentage&&/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
   if(!/^\d+(\.\d+)?$/.test(s)||!Number.isFinite(Number(s))||Number(s)>1e15)throw Error('Número no válido');
