@@ -1,54 +1,62 @@
 <!doctype html>
-<html data-site lang="es">
+<html data-site lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kairu Tech · PropTech</title>
-  <meta name="description" content="Ayudamos a startups y empresas tecnológicas de PropTech, Digital Twin, Smart Buildings e Infrastructure AI a explorar y entrar en España y LATAM.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            kairu: {
-              50:'#edf7f4',
-              100:'#d5eee8',
-              200:'#b2ded6',
-              300:'#88cfc4',
-              400:'#58bdb3',
-              500:'#087f80',
-              600:'#056568',
-              700:'#053e46',
-              800:'#073741',
-              900:'#081f30'
-            }
-          }
+<title>Kairu Tech · PropTech</title>
+
+<meta name="description" content="Helping PropTech, Digital Twin, Smart Buildings and Infrastructure AI companies explore and enter Spain and Spanish-speaking markets.">
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        kairu: {
+          50:'#edf7f4',
+          100:'#d5eee8',
+          200:'#b2ded6',
+          300:'#88cfc4',
+          400:'#58bdb3',
+          500:'#087f80',
+          600:'#056568',
+          700:'#053e46',
+          800:'#073741',
+          900:'#081f30'
         }
       }
-    };
-  </script>
-
-  <style>
-    .card {
-      border-radius: 1rem;
-      box-shadow: 0 8px 24px rgba(2,6,23,.06);
-      background: rgba(255,255,255,.9);
-      backdrop-filter: blur(6px);
     }
-    .container-narrow { max-width: 1100px; }
-  </style>
-<link rel="stylesheet" href="assets/brand/theme.css?v=2">
+  }
+}
+</script>
+
+<style>
+.card{
+border-radius:1rem;
+box-shadow:0 8px 24px rgba(2,6,23,.06);
+background:rgba(255,255,255,.9);
+backdrop-filter:blur(6px)
+}
+
+.container-narrow{
+max-width:1100px
+}
+</style>
+
+<link rel="stylesheet" href="../assets/brand/theme.css?v=2">
 </head>
 
 <body class="antialiased text-slate-800 bg-gradient-to-b from-white to-slate-50">
 
+
 <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200">
   <div class="mx-auto max-w-[1440px] px-6 lg:px-8">
     <div class="flex items-center justify-between py-4">
-      
-      <a href="/" class="flex items-center gap-4 shrink-0">
+
+      <a href="/en/" class="flex items-center gap-4 shrink-0">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-12 w-12 text-kairu-600" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 2.9l2.15 6.02h6.39l-5.17 3.76 1.98 6.02L12 15.01 6.65 18.7l1.98-6.02-5.17-3.76h6.39L12 2.9z"/>
         </svg>
@@ -61,28 +69,28 @@
 
       <div class="hidden lg:flex items-center ml-auto pl-12 xl:pl-20">
         <nav class="flex items-center gap-10 text-[15px] font-medium text-slate-700">
-          <a href="/servicios.html" class="transition hover:text-kairu-600">Paquetes</a>
-          <a href="/proptech.html" class="text-kairu-600">PropTech</a>
-          <a href="/govtech-security.html" class="transition hover:text-kairu-600">Public Sector</a>
-          <a href="/kids.html" class="transition hover:text-kairu-600">EdTech</a>
-          <a href="/contacto.html" class="transition hover:text-kairu-600">Contacto</a>
-          <a href="/legal.html" class="transition hover:text-kairu-600">Legal</a>
+          <a href="/en/services.html" class="transition hover:text-kairu-600">Services</a>
+          <a href="/en/proptech.html" class="transition hover:text-kairu-600">PropTech</a>
+          <a href="/en/govtech-security.html" class="transition hover:text-kairu-600">Public Sector</a>
+          <a href="/en/kids.html" class="transition hover:text-kairu-600">EdTech</a>
+          <a href="/en/contact.html" class="transition hover:text-kairu-600">Contact</a>
+          <a href="/en/legal.html" class="transition hover:text-kairu-600">Legal</a>
         </nav>
 
         <div class="flex items-center gap-5 ml-10">
           <div class="flex items-center gap-2 text-[15px] font-medium text-slate-500">
-            <span class="text-slate-900">ES</span>
+            <a href="/proptech.html" class="transition hover:text-kairu-600">ES</a>
             <span class="text-slate-300">/</span>
-            <a href="/en/" class="transition hover:text-kairu-600">EN</a>
+            <span class="text-slate-900">EN</span>
           </div>
 
-          <a href="/contacto.html" class="inline-flex items-center rounded-[20px] bg-kairu-600 px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-kairu-700">
-            Hablemos
+          <a href="/en/contact.html" class="inline-flex items-center rounded-[20px] bg-kairu-600 px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-kairu-700">
+            Let's talk
           </a>
         </div>
       </div>
 
-      <button id="menuBtn" class="lg:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Abrir menú" aria-expanded="false">
+      <button id="menuBtn" class="lg:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Open menu" aria-expanded="false">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
@@ -92,222 +100,283 @@
 
   <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white lg:hidden">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 py-4 flex flex-col text-sm font-medium text-slate-700">
-      <a href="/servicios.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Paquetes</a>
-      <a href="/proptech.html" class="py-3 border-b border-slate-100 text-kairu-600">PropTech</a>
-      <a href="/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Public Sector</a>
-      <a href="/kids.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">EdTech</a>
-      <a href="/contacto.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Contacto</a>
-      <a href="/legal.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Legal</a>
+      <a href="/en/services.html" class="py-3 border-b border-slate-100 text-kairu-600">Services</a>
+      <a href="/en/proptech.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">PropTech</a>
+      <a href="/en/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Public Sector</a>
+      <a href="/en/kids.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">EdTech</a>
+      <a href="/en/contact.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Contact</a>
+      <a href="/en/legal.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Legal</a>
       <div class="flex items-center gap-2 py-3 text-slate-500">
-        <span class="text-slate-900">ES</span>
+        <a href="/proptech.html" class="hover:text-kairu-600">ES</a>
         <span class="text-slate-300">/</span>
-        <a href="/en/" class="hover:text-kairu-600">EN</a>
+        <span class="text-slate-900">EN</span>
       </div>
-      <a href="/contacto.html" class="mt-2 inline-flex w-max items-center rounded-full bg-kairu-600 px-5 py-2.5 font-semibold text-white hover:bg-kairu-700">
-        Hablemos
+      <a href="/en/contact.html" class="mt-2 inline-flex w-max items-center rounded-full bg-kairu-600 px-5 py-2.5 font-semibold text-white hover:bg-kairu-700">
+        Let's talk
       </a>
     </div>
   </div>
 </header>
 
+
 <main>
 
+
 <section data-intro class="py-16 sm:py-20">
-  <div class="mx-auto px-4 sm:px-6 container-narrow">
-    <div class="grid md:grid-cols-2 gap-10 items-start">
-      <div>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 bg-white text-xs text-slate-600">
-          PropTech · Digital Twin · Smart Buildings · Smart Cities · Infrastructure AI
-        </div>
 
-        <h1 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.95] tracking-tight">
-          Expansión para empresas de <span class="text-kairu-600">PropTech</span> en España y LATAM
-        </h1>
+<div class="mx-auto px-4 sm:px-6 container-narrow">
 
-        <p class="mt-8 text-lg leading-9 text-slate-600">
-          Kairu Tech ayuda a startups y empresas tecnológicas internacionales de <strong>PropTech, Digital Twin, Smart Buildings, Workplace Tech, Construction Tech e Infrastructure AI</strong> a detectar oportunidades reales en <strong>España y otros mercados hispanohablantes</strong>.
-        </p>
+<div class="grid md:grid-cols-2 gap-10 items-start">
 
-        <p class="mt-6 text-lg leading-9 text-slate-600">
-          Actuamos como apoyo local para ayudar a validar encaje, abrir relaciones clave y avanzar hacia oportunidades comerciales concretas, siempre con un enfoque práctico y orientado a resultados.
-        </p>
 
-        <div class="mt-8 flex gap-3 flex-wrap">
-          <a href="/contacto.html" class="px-5 py-3 rounded-xl bg-kairu-600 text-white font-medium hover:bg-kairu-700 transition">
-            Explorar expansión
-          </a>
-          <a href="#soluciones" class="px-5 py-3 rounded-xl border border-slate-300 font-medium hover:border-slate-400 transition">
-            Cómo trabajamos
-          </a>
-        </div>
-      </div>
+<div>
 
-      <aside class="card p-8 md:mt-0">
-        <div class="art sector-detail"><figure><img class="vl" src="/assets/brand/vl.webp" alt="Luz y diagonales" fetchpriority="high">
-  <figcaption>Steven Lek · <a href="https://commons.wikimedia.org/wiki/File:Museo_de_las_Ciencias_Príncipe_Felipe_Valencia_2019_2.jpg">Detalle</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></figcaption></figure></div>
-<h2 class="text-3xl font-bold tracking-tight">Para quién es</h2>
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 bg-white text-xs text-slate-600">
 
-        <div class="mt-8 space-y-8">
-          <div>
-            <p class="text-xl font-semibold text-slate-800">Startups PropTech</p>
-            <p class="mt-2 text-lg leading-8 text-slate-600">
-              Empresas que quieren validar España o LATAM como mercado antes de una apuesta mayor.
-            </p>
-          </div>
+PropTech · Digital Twin · Smart Buildings · Smart Cities · Infrastructure AI
 
-          <div>
-            <p class="text-xl font-semibold text-slate-800">Digital Twin y visualización</p>
-            <p class="mt-2 text-lg leading-8 text-slate-600">
-              Plataformas que buscan pilotos, partners o primeras conversaciones comerciales.
-            </p>
-          </div>
+</div>
 
-          <div>
-            <p class="text-xl font-semibold text-slate-800">Smart Buildings y Workplace Tech</p>
-            <p class="mt-2 text-lg leading-8 text-slate-600">
-              Soluciones para edificios inteligentes, operaciones, activos o experiencia del usuario.
-            </p>
-          </div>
+<h1 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.95] tracking-tight">
 
-          <div>
-            <p class="text-xl font-semibold text-slate-800">Infrastructure AI y Smart Cities</p>
-            <p class="mt-2 text-lg leading-8 text-slate-600">
-              Tecnologías aplicadas a infraestructuras, entorno urbano, movilidad o gestión pública del espacio construido.
-            </p>
-          </div>
+Expanding <span class="text-kairu-600">PropTech companies</span><br>
+into Spain and Spanish-speaking markets
 
-          <div>
-            <p class="text-xl font-semibold text-slate-800">Construction Tech</p>
-            <p class="mt-2 text-lg leading-8 text-slate-600">
-              Scaleups que quieren explorar el mercado local antes de abrir equipo o estructura propia.
-            </p>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </div>
+</h1>
+
+
+<p class="mt-8 text-lg leading-9 text-slate-600">
+
+Kairu Tech helps international companies in <strong>PropTech, Digital Twin, Smart Buildings, Workplace Tech, Construction Tech and Infrastructure AI</strong> explore real opportunities in Spain and Spanish-speaking markets.
+
+</p>
+
+
+<p class="mt-6 text-lg leading-9 text-slate-600">
+
+We act as a local partner to help validate market fit, build key relationships and move towards the first real commercial opportunities.
+
+</p>
+
+
+<div class="mt-8 flex gap-3 flex-wrap">
+
+<a href="/en/contact.html"
+class="px-5 py-3 rounded-xl bg-kairu-600 text-white font-medium hover:bg-kairu-700 transition">
+
+Explore market expansion
+
+</a>
+
+<a href="#solutions"
+class="px-5 py-3 rounded-xl border border-slate-300 font-medium hover:border-slate-400 transition">
+
+How we work
+
+</a>
+
+</div>
+
+</div>
+
+
+<aside class="card p-8">
+
+<div class="art sector-detail"><figure><img src="/assets/brand/terracota.webp" alt="" fetchpriority="high"></figure></div>
+<h2 class="text-3xl font-bold tracking-tight">
+
+Who this is for
+
+</h2>
+
+
+<div class="mt-8 space-y-8">
+
+<div>
+<p class="text-xl font-semibold text-slate-800">PropTech startups</p>
+<p class="mt-2 text-lg leading-8 text-slate-600">
+Companies looking to validate Spain or LATAM before making a bigger market investment.
+</p>
+</div>
+
+<div>
+<p class="text-xl font-semibold text-slate-800">Digital Twin platforms</p>
+<p class="mt-2 text-lg leading-8 text-slate-600">
+Companies looking for pilots, partners or early commercial conversations.
+</p>
+</div>
+
+<div>
+<p class="text-xl font-semibold text-slate-800">Smart Buildings & Workplace Tech</p>
+<p class="mt-2 text-lg leading-8 text-slate-600">
+Software platforms for building operations, asset management and workplace experience.
+</p>
+</div>
+
+<div>
+<p class="text-xl font-semibold text-slate-800">Infrastructure & Smart Cities</p>
+<p class="mt-2 text-lg leading-8 text-slate-600">
+AI and data platforms applied to infrastructure, mobility and urban management.
+</p>
+</div>
+
+<div>
+<p class="text-xl font-semibold text-slate-800">Construction Tech scaleups</p>
+<p class="mt-2 text-lg leading-8 text-slate-600">
+Companies exploring the market before opening a local team or office.
+</p>
+</div>
+
+</div>
+
+</aside>
+
+
+</div>
+</div>
+
 </section>
 
-<section id="soluciones" class="py-16 bg-white/60 border-y border-slate-200/60">
-  <div class="mx-auto px-4 sm:px-6 container-narrow">
-    <div class="max-w-3xl">
-      <h2 class="text-3xl font-bold">Cómo apoyamos la entrada en el mercado</h2>
-      <p class="mt-4 text-slate-600">
-        Trabajamos con empresas tecnológicas del sector inmobiliario, construcción e infraestructuras que quieren entender el mercado y dar sus primeros pasos comerciales en España y LATAM.
-      </p>
-    </div>
 
-    <div class="mt-10 grid md:grid-cols-2 gap-6">
-      <article class="card p-7">
-        <div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
-          Validación
-        </div>
+<section id="solutions" class="py-16 bg-white/60 border-y border-slate-200/60">
 
-        <h3 class="mt-4 text-xl font-bold">Validación de mercado</h3>
+<div class="mx-auto px-4 sm:px-6 container-narrow">
 
-        <p class="mt-3 text-slate-600">
-          Analizamos el encaje de la solución, el posicionamiento local, los segmentos prioritarios y el potencial inicial del mercado.
-        </p>
+<div class="max-w-3xl">
 
-        <ul class="mt-5 space-y-3 text-sm text-slate-700">
-          <li>• Revisión de la propuesta y mercado objetivo</li>
-          <li>• Identificación de segmentos relevantes</li>
-          <li>• Ajuste del mensaje al contexto local</li>
-          <li>• Recomendaciones sobre estrategia de entrada</li>
-        </ul>
-      </article>
+<h2 class="text-3xl font-bold">
 
-      <article class="card p-7">
-        <div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
-          Desarrollo
-        </div>
+How we support market entry
 
-        <h3 class="mt-4 text-xl font-bold">Desarrollo de negocio y partners</h3>
+</h2>
 
-        <p class="mt-3 text-slate-600">
-          Identificamos colaboradores, abrimos conversaciones relevantes y exploramos posibles pilotos o casos de uso con actores del ecosistema.
-        </p>
+<p class="mt-4 text-slate-600">
 
-        <ul class="mt-5 space-y-3 text-sm text-slate-700">
-          <li>• Búsqueda de colaboradores y partners estratégicos</li>
-          <li>• Apertura de conversaciones con cuentas relevantes</li>
-          <li>• Exploración de pilotos y casos de uso</li>
-          <li>• Seguimiento comercial inicial</li>
-        </ul>
-      </article>
-    </div>
-  </div>
+We work with technology companies that need to understand the market, identify relevant players and start their first commercial conversations with the right local context.
+
+</p>
+
+</div>
+
+
+<div class="mt-10 grid md:grid-cols-2 gap-6">
+
+
+<article class="card p-7">
+
+<div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
+Validation
+</div>
+
+<h3 class="mt-4 text-xl font-bold">Market validation</h3>
+
+<p class="mt-3 text-slate-600">
+Understanding the local market, positioning and priority segments before committing to expansion.
+</p>
+
+<ul class="mt-5 space-y-3 text-sm text-slate-700">
+<li>• Review of the solution and value proposition</li>
+<li>• Identification of priority market segments</li>
+<li>• Local adaptation of positioning and messaging</li>
+<li>• Strategic recommendations for market entry</li>
+</ul>
+
+</article>
+
+
+<article class="card p-7">
+
+<div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
+Business Development
+</div>
+
+<h3 class="mt-4 text-xl font-bold">Partners & early opportunities</h3>
+
+<p class="mt-3 text-slate-600">
+Building relationships with relevant players and opening initial commercial conversations.
+</p>
+
+<ul class="mt-5 space-y-3 text-sm text-slate-700">
+<li>• Identification of potential partners</li>
+<li>• Opening conversations with key accounts</li>
+<li>• Exploration of pilots or collaborations</li>
+<li>• Initial commercial follow-up</li>
+</ul>
+
+</article>
+
+</div>
+
+</div>
+
 </section>
 
-<section class="py-16">
-  <div class="mx-auto px-4 sm:px-6 container-narrow">
-    <div class="max-w-3xl">
-      <h2 class="text-3xl font-bold">Dónde aportamos más valor</h2>
-      <p class="mt-4 text-slate-600">
-        Esta propuesta encaja especialmente bien cuando la tecnología necesita validación local, acceso a interlocutores adecuados y un primer recorrido comercial antes de abrir estructura propia.
-      </p>
-    </div>
-
-    <div class="mt-10 grid md:grid-cols-3 gap-6">
-      <div class="card p-7">
-        <h3 class="text-xl font-bold">Mercados prioritarios</h3>
-        <p class="mt-3 text-slate-600">
-          España como punto de entrada y, según el caso, expansión hacia México, Colombia, Chile o Perú.
-        </p>
-      </div>
-
-      <div class="card p-7">
-        <h3 class="text-xl font-bold">Enfoque práctico</h3>
-        <p class="mt-3 text-slate-600">
-          Trabajo orientado a contrastar tracción real, obtener aprendizaje comercial y abrir conversaciones con sentido.
-        </p>
-      </div>
-
-      <div class="card p-7">
-        <h3 class="text-xl font-bold">Modelo flexible</h3>
-        <p class="mt-3 text-slate-600">
-          Sprint de validación, apertura de partners o apoyo comercial según la etapa y los objetivos de cada empresa.
-        </p>
-      </div>
-    </div>
-  </div>
-</section>
 
 <section class="py-16 bg-gradient-to-r from-kairu-600 to-kairu-800 text-white">
-  <div class="mx-auto px-4 sm:px-6 container-narrow grid md:grid-cols-3 gap-8 items-center">
-    <div class="md:col-span-2">
-      <h2 class="text-3xl font-bold">¿Tiene sentido este mercado para vuestra tecnología?</h2>
-      <p class="mt-2 text-white/80">
-        Una primera conversación ayuda a valorar si existe encaje real y cuál sería la forma más eficaz de abordarlo.
-      </p>
-    </div>
 
-    <div class="md:justify-self-end flex flex-wrap gap-3">
-      <a href="/contacto.html" class="inline-block px-6 py-3 rounded-xl bg-white text-kairu-700 font-semibold hover:bg-slate-100 transition">
-        Hablar sobre expansión
-      </a>
-      <a href="/" class="inline-block px-6 py-3 rounded-xl border border-white/30 text-white font-semibold hover:bg-white/10 transition">
-        Volver a Kairu Tech
-      </a>
-    </div>
-  </div>
+<div class="mx-auto px-4 sm:px-6 container-narrow grid md:grid-cols-3 gap-8 items-center">
+
+<div class="md:col-span-2">
+
+<h2 class="text-3xl font-bold">
+
+Could Spain or LATAM be relevant for your technology?
+
+</h2>
+
+<p class="mt-2 text-white/80">
+
+A short conversation can help determine whether there is real market potential and how to approach it.
+
+</p>
+
+</div>
+
+<div class="md:justify-self-end">
+
+<a href="/en/contact.html"
+class="inline-block px-6 py-3 rounded-xl bg-white text-kairu-700 font-semibold">
+
+Let's talk
+
+</a>
+
+</div>
+
+</div>
+
 </section>
+
 
 </main>
 
+
 <footer class="py-10 border-t border-slate-200/60 text-sm text-slate-500">
-  <div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
-    <p>© <span id="year"></span> Kairu Tech · Madrid & London</p>
-    <div class="flex items-center gap-4">
-      <a href="/legal.html" class="hover:text-kairu-600">Legal</a>
-      <a href="/contacto.html" class="hover:text-kairu-600">Contacto</a>
-    </div>
-  </div>
+
+<div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
+
+<p>© <span id="year"></span> Kairu Tech · Madrid & London</p>
+
+<div class="flex items-center gap-4">
+
+<a href="/en/legal.html" class="hover:text-kairu-600">Legal</a>
+<a href="/en/contact.html" class="hover:text-kairu-600">Contact</a>
+
+</div>
+
+</div>
+
 </footer>
 
-<script>
-  document.getElementById('year').textContent = new Date().getFullYear();
 
+<script>
+
+document.getElementById('year').textContent=new Date().getFullYear();
+
+</script>
+
+
+<script>
   const menuBtn = document.getElementById('menuBtn');
   const mobileMenu = document.getElementById('mobileMenu');
 
@@ -317,6 +386,5 @@
     menuBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
   });
 </script>
-
 </body>
 </html>
