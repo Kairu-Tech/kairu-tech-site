@@ -1,0 +1,11 @@
+#backup-dialog{width:min(690px,96vw)}
+.backup-body{display:grid;gap:14px;padding:20px;line-height:1.55;font-size:14px;overflow-wrap:anywhere}
+.backup-body :is(h3,p){margin:0}
+.backup-body form,.backup-body fieldset{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.backup-body input:not([type=checkbox]){width:100%;margin-top:5px;min-width:0}
+.backup-body input[type=checkbox]{width:auto}
+#backup-dirs,.contact-pages{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#backup-level,#backup-usage,.backup-body [role=status]{color:var(--kt-deep);font-weight:700}
+.backup-body [role=status]:not(:empty){padding:12px;background:var(--light);border-radius:8px}
+.contact-pages{font-size:.87rem;margin:14px 0}
+#backup-log{max-height:210px;overflow:auto}
