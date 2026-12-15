@@ -227,7 +227,7 @@ function toggleMobileMenu(open){
  if(open){$('crm-sidebar')?.scrollIntoView({block:'start'});$('nav')?.querySelector('button.active,button')?.focus({preventScroll:true});}
 }
 function render(){
-  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+(v==='home'?'mi-semana':v)+'"',navigationGroup(view)===v?'active':'')).join('')+'<details class="nav-projects"'+(view==='project'?' open':'')+'><summary>Proyectos</summary>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label></details>';
+  $('nav').innerHTML='<div class="nav-label">Seguimiento</div>'+navItems.map(([v,i,l])=>button('nav','<span class="nav-icon" aria-hidden="true">'+i+'</span>'+l,'data-view="'+(v==='home'?'mi-semana':v)+'"',navigationGroup(view)===v?'active':'')).join('')+button('client-report','<span class="nav-icon" aria-hidden="true">▥</span>Informes de clientes')+'<details class="nav-projects"'+(view==='project'?' open':'')+'><summary>Proyectos</summary>'+projects.filter(visibleProject).map(p=>button('project',dot(p)+p,'data-project="'+p+'"',view==='project'&&project===p?'active':'')).join('')+'<label class="archive-project-toggle"><input type="checkbox" id="show-archived-projects"'+(showArchivedProjects?' checked':'')+'> Mostrar archivados</label></details>';
   if(navigationGroup(view)==='home')$('crm-mobile-home')?.setAttribute('aria-current','page');else $('crm-mobile-home')?.removeAttribute('aria-current');
   $('breadcrumb').textContent=view==='quick'?'Actualización rápida':view==='project'?project:(navItems.find(x=>x[0]===navigationGroup(view))?.[2]||'Seguimiento comercial');
   $('page').innerHTML=error?'<div class="card"><p class="error">'+esc(error)+'</p>'+button('reload','Volver a cargar')+'</div>':({home,pipeline,project:pipeline,forecast,reviews,clients,sales,trash,directory:directoryView,'cross-selling':relationshipView,'project-management':projectManagement,quick:quickFollowup,'mi-semana':()=>KairuWeek.render()}[view]||home)();
@@ -933,6 +933,7 @@ document.addEventListener('click',async e=>{
   if(action==='mobile-agenda'&&['today','overdue','week'].includes(key)){
     weeklyContactWindow=key;render();document.querySelector('[data-action="mobile-agenda"][data-key="'+key+'"]')?.focus({preventScroll:true});return;
   }
+  if(action==='client-report'){location.assign('./portal/?project=zentynel');return;}
   if(action==='mobile-menu'){const open=el.getAttribute('aria-expanded')!=='true';toggleMobileMenu(open);if(!open)el.focus();return;}
   if(['nav','project'].includes(action)){
     if(el.closest('#crm-mobile-dock')||document.querySelector('.crm-mobile-menu-open'))window.scrollTo(0,0);
