@@ -259,6 +259,9 @@
   const available=[...new Set([...dashboards.map(p=>p.project),...records.map(r=>r.project)])];
   applyReportBrand((panels.length>0||visible.length>0)&&[...panels,...visible].every(p=>p.project==='zentynel')||filter==='zentynel');
   const zOnly=panels.length===1&&panels[0].project==='zentynel'&&visible.every(r=>r.project==='zentynel');
+  if(!zOnly&&zTab!=='Resumen'){
+   clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';
+  }
   const financial=panels.some(p=>p.financial);
   const currencies=[...new Set(panels.filter(p=>p.financial).flatMap(p=>[...(p.amounts||[]).map(a=>a.currency),...(forecasts.find(f=>f.project===p.project)?.currencies||[]).map(a=>a.currency)]))].filter(c=>/^[A-Z]{3}$/.test(c));
   if(currencies.length&&!currencies.includes(selectedCurrency))selectedCurrency=currencies.includes('EUR')?'EUR':currencies[0];
@@ -305,7 +308,6 @@
     nextContext.owner?rpc('crm_project_lifecycle').catch(e=>{if(['PGRST202','42883'].includes(e.code))return null;throw e;}):Promise.resolve(null)
    ]);
    if(ticket!==generation||!crmConnection.isSignedIn())return;
-   clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';
    if(requestedQuarter!==selectedQuarter)return;
    const next=afterQuarter(requestedQuarter);
    let upcoming=null;
@@ -314,10 +316,22 @@
     if(ticket!==generation||!crmConnection.isSignedIn()||requestedQuarter!==selectedQuarter)return;
     upcoming=Array.isArray(result)?result.find(r=>r.project==='zentynel'&&r.quarter===next&&r.model==='categorical-v1'):null;
    }
+   // La actualización de datos no cambia de pestaña. Invalidar el histórico si cambia el acceso.
+   const hasFinance=panels=>panels.some(p=>p.project==='zentynel'&&p.financial===true);
+   const accessChanged=context?.owner!==nextContext.owner||hasFinance(dashboards)!==hasFinance(summary);
+   const reloadHistory=zTab==='Histórico'&&(initial||accessChanged);
+   if(accessChanged||reloadHistory||managing){
+    clearPublications();historyTicket++;historyRows=null;historyError='';
+   }
    nextForecast=upcoming;
    context=nextContext;archivedProjects=new Set((projectState?.projects||[]).filter(p=>['Finalizado','No contratado'].includes(p.status)).map(p=>p.id));potentials=Array.isArray(potentialResult)?potentialResult:[];dashboards=summary;projectAdmin=access;forecasts=forecastResult.data;forecastError=forecastResult.error;
    $('portal-nav').innerHTML='<a href="./">Resumen</a>'+(context.owner?'<a href="?manage=1">Gestionar accesos</a><a href="../">Mi CRM</a>':'');
-   if(managing){admin=data;renderAdmin();}else{records=data;renderClient();}
+   if(managing){admin=data;renderAdmin();}
+   else{
+    records=data;
+    renderClient();
+    if(reloadHistory&&zTab==='Histórico'){readHistory(false);publication('list');}
+   }
   }catch(error){
    if(ticket!==generation||!crmConnection.isSignedIn())return;
    if(initial)$('page').innerHTML='<div class="card"><h1>No se pudo cargar el portal</h1><p>'+esc(error.message)+'</p><p>Si estás preparando el portal, comprueba que has ejecutado la consultas 07 y 08 en Supabase. Pulsa Actualizar para reintentar.</p></div>';
