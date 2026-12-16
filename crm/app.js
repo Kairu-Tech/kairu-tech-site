@@ -154,7 +154,7 @@ function contactProjectMatches(person,selection){
 }
 function fromDatabase(row) {
   const name=Object.keys(projectIds).find(key=>projectIds[key]===row.project_id)||'';
-  return {record_id:row.id,version:row.version,timestamp:row.updated_at,reason:row.change_reason,
+  return {...(!name&&row.project_id?{pendingProject:row.project_id}:{}),record_id:row.id,version:row.version,timestamp:row.updated_at,reason:row.change_reason,
     data:{...row.data,id:row.id,kind:row.kind,name:row.name,project:name,clientId:row.client_id||'',parentId:row.parent_id||row.data?.parentId||'',
       ...(['client','opportunity'].includes(row.kind)?{contacts:readStoredContacts(row.data)}:{}),
       ...(row.kind==='license'?{licenseStatus:renewalStatus(row.data)}:{})}};
@@ -201,7 +201,12 @@ async function load() {
   const optional=async(path,number)=>{try{return await crmConnection.request(path);}catch(e){if(!['PGRST202','42883'].includes(e.code))throw e;warnings.push('Falta ejecutar la consulta '+number+' en Supabase. '+(number===31?'La gestión de estados de proyectos está pendiente.':number===33?'La base de contactos independientes está pendiente.':'El orden por llegada está pendiente.'));return null;}};
   try {const [records,arrivals,state,directory]=await Promise.all([api(''),optional('rpc/crm_pipeline_arrivals',30),optional('rpc/crm_project_lifecycle',31),optional('rpc/crm_directory',33)]);
   if(requestId!==loadGeneration)return;
-  rows=records;if(directory&&Array.isArray(directory.contacts)&&Array.isArray(directory.accounts)&&Array.isArray(directory.links)){directoryState=directory;directoryReady=true;}else invalidateDirectory();
+  for(const p of state?.projects||[]){
+    if(p.id&&p.name&&!Object.hasOwn(projectIds,p.name)&&!Object.values(projectIds).includes(p.id)){
+      Object.defineProperty(projectIds,p.name,{value:p.id,enumerable:true});projects.push(p.name);colors.push('project-'+encodeURIComponent(p.id));
+    }
+  }
+  rows=records.map(r=>r.pendingProject?{...r,data:{...r.data,project:contactProjectName(r.pendingProject)}}:r);if(directory&&Array.isArray(directory.contacts)&&Array.isArray(directory.accounts)&&Array.isArray(directory.links)){directoryState=directory;directoryReady=true;}else invalidateDirectory();
   if(state&&Array.isArray(state.projects))lifecycle=state;if(Array.isArray(arrivals))arrivalDates=new Map(arrivals.map(r=>[r.id,r.arrivedAt]));loadWarnings=warnings;error='';}
   catch(e){if(requestId!==loadGeneration)return;error=e.message;invalidateDirectory();}
   if(editor?.data.kind==='client'&&$('editor')&&$('modal').open){syncPotential();syncGrowth();}
@@ -330,12 +335,12 @@ function resultTable(){
   const incomplete=data.filter(missingNextStep).length;const count='<p class="sub">'+data.length+' '+(data.length===1?'oportunidad':'oportunidades')+(incomplete?' · '+incomplete+' sin próximo paso o fecha':'')+'</p>';
   if(layout==='compact')return count+'<ul class="pipeline-compact-list">'+data.map(d=>{
     const projectLabel=showPipelineProject(d);
-    return '<li><div class="compact-identity">'+openBtn(d,d.name)+(projectLabel?'<p class="sub">'+esc(projectLabel)+'</p>':'')+'</div><div class="compact-stage">'+tag(d.stage||'Sin etapa')+(d.priority?priority(d):'')+'</div>'+pipelineNextStep(d)+'</li>';
+    return '<li><div class="compact-identity">'+openBtn(d,d.name)+pipelinePerson(d)+(projectLabel?'<p class="sub">'+esc(projectLabel)+'</p>':'')+'</div><div class="compact-stage">'+tag(d.stage||'Sin etapa')+(d.priority?priority(d):'')+'</div>'+pipelineNextStep(d)+'</li>';
   }).join('')+'</ul>';
-  if(layout==='board')return count+'<div class="board">'+stages.filter(stage=>pipelineMatches({stage})).map(s=>'<section class="lane"><h3>'+esc(s)+' · '+data.filter(d=>d.stage===s).length+'</h3>'+data.filter(d=>d.stage===s).map(d=>'<div class="pipeline-board-record">'+openBtn(d,d.name)+pipelineNextStep(d)+'</div>').join('')+'</section>').join('')+'</div>';
+  if(layout==='board')return count+'<div class="board">'+stages.filter(stage=>pipelineMatches({stage})).map(s=>'<section class="lane"><h3>'+esc(s)+' · '+data.filter(d=>d.stage===s).length+'</h3>'+data.filter(d=>d.stage===s).map(d=>'<div class="pipeline-board-record">'+openBtn(d,d.name)+pipelinePerson(d)+pipelineNextStep(d)+'</div>').join('')+'</section>').join('')+'</div>';
   const showProject=view!=='project';
   const origin=d=>{const channel=channelDetails(d);return channel.channelType==='Venta directa'?'Venta directa':channel.channelPartner||channel.channelType;};
-  return count+'<div class="scroll pipeline-scroll"><table class="crm-list pipeline-table"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Sector</th><th>Departamento</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Próximo paso</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div></td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(isCollaboration(d)?'Colaboración con partner':accountRole(d))+'</td><td>'+esc(d.sector||'—')+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):isCollaboration(d)?collaborationStageLabel(d.stage):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+'<small class="amount-origin">'+esc(pipelineAmountLabel(d))+'</small>':'—')+'</td><td>'+pipelineNextStep(d)+'</td></tr>').join('')+'</tbody></table></div>';
+  return count+'<div class="scroll pipeline-scroll"><table class="crm-list pipeline-table"><thead><tr><th>Cuenta</th>'+(showProject?'<th>Proyecto</th>':'')+'<th>Tipo</th><th>Sector</th><th>Departamento</th><th>Origen</th><th>Estado</th><th>Importe</th><th>Próximo paso</th></tr></thead><tbody>'+data.map(d=>'<tr><td><div class="pipeline-account">'+openBtn(d,d.name)+priority(d)+'</div>'+pipelinePerson(d)+'</td>'+(showProject?'<td>'+esc(d.project)+'</td>':'')+'<td>'+esc(isCollaboration(d)?'Colaboración con partner':accountRole(d))+'</td><td>'+esc(d.sector||'—')+'</td><td>'+esc(d.department||'—')+'</td><td>'+esc(origin(d))+'</td><td>'+tag(d.kind==='license'?renewalStatus(get(d.id).data):isCollaboration(d)?collaborationStageLabel(d.stage):d.stage||'Prospección',d.stage==='Cierre ganado'?'green':'neutral')+'<small class="amount-origin">'+esc(forecastCategoryLabel(forecastCategoryFor(d)))+'</small></td><td class="nobr">'+(value(d.amount)?esc(money(Number(d.amount),d.currency))+'<small class="amount-origin">'+esc(pipelineAmountLabel(d))+'</small>':'—')+'</td><td>'+pipelineNextStep(d)+'</td></tr>').join('')+'</tbody></table></div>';
 }
 const goalFields=[['name','Objetivo','text',true],['project','Proyecto',projects,true],['quarter','Trimestre (AAAA-T1 a AAAA-T4)','quarter',true],['currency','Moneda',['EUR','USD','GBP','MXN','CLP','BRL','COP','PEN'],true],['conservative','Conservador','amount'],['base','Base','amount'],['upside','Optimista','amount'],['linked','Sustituir por una oportunidad','link'],['notes','Notas y supuestos','textarea']];
 const reviewFields=[['name','Título','text',true],['reviewDate','Fecha de revisión','date',true],['project','Proyecto',projects],['reviewNext','Próxima revisión','date'],['notes','Decisiones, cambios de prioridad y próximos pasos','textarea',true]];
@@ -571,7 +576,7 @@ async function persistAccountLicense(entry){
     entry.creationComplete=true;
     if(editor!==entry)return;
     $('modal').close();await load();
-    toast('Cuenta y licencia inicial creadas');
+    toast('Cuenta y licencia inicial creadas');await verifyPersonEdits(entry.personEdits);
     const license=get(entry.initialLicenseId);if(license)showEditor(license);
   }catch(error){
     if(editor!==entry||!$('form-error'))return;
@@ -598,7 +603,7 @@ function syncSaleClose(){
 }
 async function persistClosedSale(entry){
  if(entry.saving)return;entry.saving=true;const f=$('editor');f.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=true);
- try{await crmConnection.request('rpc/crm_close_sale',{method:'POST',body:JSON.stringify(entry.salePayload)});$('modal').close();await load();toast('Venta guardada y cuenta vinculada');}
+ try{await crmConnection.request('rpc/crm_close_sale',{method:'POST',body:JSON.stringify(entry.salePayload)});$('modal').close();await load();toast('Venta guardada y cuenta vinculada');await verifyPersonEdits(entry.personEdits);}
  catch(error){if(editor===entry){$('form-error').textContent=(error.code==='PGRST202'?'Ejecuta primero la consulta 19 en Supabase.':error.message)+' Reintenta con la misma solicitud. Si necesitas corregir datos, cierra y revisa primero si la venta se guardó.';const submit=f.querySelector('[type=submit]');submit.disabled=false;submit.textContent='Reintentar guardado';}}
  finally{entry.saving=false;}
 }
@@ -713,6 +718,7 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   if(editor.salePayload){await persistClosedSale(editor);return;}
   if(editor.creationPayload){await persistAccountLicense(editor);return;}
+  const savingEditor=editor;
   const {row,data}=editor, form=new FormData(e.target);
   const d={...data};
   for(const [k,,type] of fieldsFor(data)){
@@ -720,7 +726,8 @@ document.addEventListener('submit',async e=>{
     d[k]=String(form.get(k)??'').trim();
   }
   if(['client','opportunity'].includes(d.kind)){
-    d.contacts=Array.from(e.target.querySelectorAll('.contact-edit-row')).map(directoryReadContactEdit).filter(c=>['name','role','email','phone'].some(k=>c[k]));
+    d.contacts=Array.from(e.target.querySelectorAll('.contact-edit-row')).map(directoryReadContactEdit).filter(c=>['name','lastName','role','email','phone','mobile','department'].some(k=>c[k]));
+    try{editor.personEdits=preparePersonEdits(d.contacts);}catch(err){$('form-error').textContent=err.message;return;}
     const chosen=d.contacts.findIndex(c=>c.isPrimary);d.contacts=d.contacts.map((c,i)=>({...c,isPrimary:i===(chosen<0?0:chosen)}));
     d.contact=contactSummary(d.contacts);
     const relation=relationshipRead(e.target);if(relationshipProfileChanged(JSON.parse(e.target.querySelector('.relationship-fields[data-profile-mode="account"]')?.dataset.originalProfile||JSON.stringify(data)),relation))Object.assign(d,relation,{profileUpdatedAt:new Date().toISOString()});
@@ -728,6 +735,15 @@ document.addEventListener('submit',async e=>{
   const submit=e.target.querySelector('[type=submit]');submit.disabled=true;
   try {
     if(d.project==='FROAM'&&!froamRegistered())throw Error('Activa FROAM con la consulta 37 del ZIP y vuelve a cargar el CRM.');
+    if(directoryReady&&['client','opportunity'].includes(d.kind)){
+      const company=contactAccountContext();
+      const linked=d.contacts.filter(c=>c.directoryContactId);
+      if(linked.some(c=>!company||contactLinks().people.get(c.directoryContactId)?.account_id!==company))
+       throw Error('Hay contactos de otra cuenta o sin vínculo confirmado. Revisa la cuenta y desvincula los que no participan.');
+      if(new Set(linked.map(c=>c.directoryContactId)).size!==linked.length)throw Error('Este contacto ya está en la ficha.');
+      if(company)d.directoryAccountId=company;
+      else if(d.kind==='opportunity'&&d.accountId)delete d.directoryAccountId;
+    }
     validateContactEmails(d);
     validateRetailScope(d);
     if(d.kind==='opportunity')applyOpportunityProjectSection(d,data,form);
@@ -796,7 +812,7 @@ document.addEventListener('submit',async e=>{
       await persistClosedSale(editor);return;
     }
     if(isCollaboration(d)){await crmConnection.request('rpc/crm_save_collaboration',{method:'POST',body:JSON.stringify({p_id:d.id,p_version:row?.version??-1,p_project:projectIds[d.project],p_data:d,p_reason:String(form.get('reason')??'')})});}else await save(d,row?.version??-1,String(form.get('reason')??''));
-    $('modal').close();await load();toast(missingNextStep(d)?'Guardado · falta indicar próximo paso y fecha':'Versión guardada');
+    $('modal').close();await load();toast(missingNextStep(d)?'Guardado · falta indicar próximo paso y fecha':'Versión guardada');await verifyPersonEdits(savingEditor.personEdits);
   }catch(err){if(err.status===409)await load();$('form-error').textContent=err.message;submit.disabled=false;}
 });
 document.addEventListener('input',e=>{
@@ -823,7 +839,7 @@ document.addEventListener('change',e=>{
  if(e.target.dataset.directoryFilter){const field=e.target.dataset.directoryFilter;directoryFilters[field]=e.target.value;if(field==='project'&&e.target.value!=='froam'){delete directoryFilters.froamSport;delete directoryFilters.froamTeamCountry;}render();return;}
  if(e.target.name==='project'&&e.target.closest('#editor')&&editor?.data.directoryAccountId)queueMicrotask(()=>directoryChooseProjectAccount(e.target.form));
  if(e.target.id==='directory-account'){const f=e.target.form,exists=Boolean(e.target.value);$('directory-new-account').hidden=exists;f.elements.accountName.required=!exists;f.elements.accountCountry.required=!exists;return;}
- if(e.target.matches('[data-existing-contact]')){const c=directoryState.contacts.find(c=>c.id===e.target.value);if(!c)return;const a=directoryState.accounts.find(a=>a.id===c.account_id);const current=contactAccountContext();if(current&&current!==a.id){toast('Selecciona un contacto de la misma cuenta.');e.target.value='';return;}if([...$('contact-editor-list').querySelectorAll('[data-original-contact]')].some(el=>JSON.parse(el.dataset.originalContact||'{}').directoryContactId===c.id)){toast('Este contacto ya está en la ficha.');return;}const list=$('contact-editor-list');for(const el of list.querySelectorAll('.contact-edit-row'))if(![...el.querySelectorAll('[data-contact]')].some(input=>input.value.trim()))el.remove();const person={...c.data,directoryContactId:c.id,directoryContactVersion:c.version,isPrimary:!list.querySelector('[data-primary-contact]:checked')};list.insertAdjacentHTML('beforeend',contactEditorRow(person,directoryRelationships().find(r=>r.directoryContactId===c.id)?.profile));editor.data.directoryAccountId=a.id;if(!current&&editor.data.kind==='opportunity'){const f=$('editor');if(!f.elements.name.value)f.elements.name.value=a.data.name;if(!f.elements.country.value)f.elements.country.value=a.data.country||'';if(f.elements.entityType&&!f.elements.entityType.value)f.elements.entityType.value=a.data.entityType||'';if(f.elements.organisation)f.elements.organisation.value=a.data.name;if(f.elements.municipalityNotApplicable)f.elements.municipalityNotApplicable.checked=a.data.entityType!=='Ayuntamiento'||a.data.municipalityNotApplicable===true;if(f.elements.collaborationCompany&&f.elements.opportunityPurpose.value==='collaboration'&&!f.elements.collaborationCompany.value){f.elements.collaborationCompany.value=a.data.name;f.elements.collaborationCompany.dispatchEvent(new Event('input',{bubbles:true}));}syncMunicipalityVisibility();directoryChooseProjectAccount(f);}e.target.value='';return;}
+ if(e.target.matches('[data-existing-contact]')){const c=directoryState.contacts.find(c=>c.id===e.target.value);if(!c)return;const a=directoryState.accounts.find(a=>a.id===c.account_id);const current=contactAccountContext();if(current&&current!==a.id){toast('Selecciona un contacto de la misma cuenta.');e.target.value='';return;}if([...$('contact-editor-list').querySelectorAll('[data-original-contact]')].some(el=>JSON.parse(el.dataset.originalContact||'{}').directoryContactId===c.id)){toast('Este contacto ya está en la ficha.');return;}const list=$('contact-editor-list');for(const el of list.querySelectorAll('.contact-edit-row'))if(![...el.querySelectorAll('[data-contact]')].some(input=>input.value.trim()))el.remove();const person={...sharedContactSnapshot(c.data),directoryContactId:c.id,directoryContactVersion:c.version,isPrimary:!list.querySelector('[data-primary-contact]:checked')};list.insertAdjacentHTML('beforeend',contactEditorRow(person,directoryRelationships().find(r=>r.directoryContactId===c.id)?.profile));editor.data={...editor.data,directoryAccountId:a.id};if(!current&&editor.data.kind==='opportunity'){const f=$('editor');if(!f.elements.name.value)f.elements.name.value=a.data.name;if(!f.elements.country.value)f.elements.country.value=a.data.country||'';if(f.elements.entityType&&!f.elements.entityType.value)f.elements.entityType.value=a.data.entityType||'';if(f.elements.organisation)f.elements.organisation.value=a.data.name;if(f.elements.municipalityNotApplicable)f.elements.municipalityNotApplicable.checked=a.data.entityType!=='Ayuntamiento'||a.data.municipalityNotApplicable===true;if(f.elements.collaborationCompany&&f.elements.opportunityPurpose.value==='collaboration'&&!f.elements.collaborationCompany.value){f.elements.collaborationCompany.value=a.data.name;f.elements.collaborationCompany.dispatchEvent(new Event('input',{bubbles:true}));}syncMunicipalityVisibility();directoryChooseProjectAccount(f);}e.target.value='';return;}
 
  if(e.target.dataset.crossFilter){relationshipFilters[e.target.dataset.crossFilter]=e.target.value;if(e.target.tagName==='SELECT')render();else if($('cross-results'))$('cross-results').innerHTML=relationshipTable(relationshipSelection());return;}
  if(e.target.id==='cross-sort'){relationshipSort=e.target.value;render();return;}
@@ -859,7 +875,10 @@ document.addEventListener('change',e=>{
     if(a){for(const key of ['country','marketSector','entityType','sector','department','beneficiaryCollective','retailScope','retailBranches','retailBranchCount','retailPotentialBranchCount','municipalityCode','municipality','province','autonomousCommunity','region','channelType','channelPartner','accountRole'])if(f.elements[key])f.elements[key].value=key==='marketSector'?classification(a).marketSector:key==='accountRole'?accountRole(a):key==='channelType'||key==='channelPartner'?channelDetails(a)[key]:a[key]||'';
       f.elements.municipalityNotApplicable.checked=a.municipalityNotApplicable===true;
       if(f.elements.municipalitySearch)f.elements.municipalitySearch.value=municipalityByCode(a.municipalityCode)?municipalityLabel(municipalityByCode(a.municipalityCode)):'';
-      if(![...f.querySelectorAll('[data-contact]')].some(i=>i.value))$('contact-editor-list').innerHTML=(readContacts(a).length?readContacts(a):[{}]).map(c=>contactEditorRow(c,relationshipContactDefaults(c,a))).join('');
+      if(![...f.querySelectorAll('[data-contact]')].some(i=>i.value)){
+       const legacy=initialDealPeople(a);
+       if(legacy.length)$('contact-editor-list').innerHTML=legacy.map(c=>contactEditorRow(c,relationshipContactDefaults(c,a))).join('');
+      }
       syncMunicipalityVisibility();const partner=f.elements.channelPartner;partner.disabled=f.elements.channelType.value==='Venta directa';partner.required=!partner.disabled;partner.closest('label').hidden=partner.disabled;
     }
     if(f.elements.closeAccount){f.elements.closeAccount.value=el.value;syncSaleClose();}syncGrowth();syncRetailScope();
@@ -979,6 +998,7 @@ document.addEventListener('click',async e=>{
   if(action==='account-filters'){accountFiltersOpen=!accountFiltersOpen;render();$('account-filters-toggle')?.focus();return;}
   if(action==='representation-prospects'){contactView='prospects';prospectAge='all';prospectTimingFilter='';selectedDirectoryContacts.clear();jump('directory');return;}
   if(action==='account-view'){clientTab=key==='partners'?'partners':'clients';customerRole=key==='partners'?'':key;render();}
+  if(action==='choose-people'){chooseAccountPeople();return;}
   if(action==='add-contact'){
     const list=$('contact-editor-list');
     list.insertAdjacentHTML('beforeend',contactEditorRow({},relationshipRead($('editor'))));
@@ -993,7 +1013,7 @@ document.addEventListener('click',async e=>{
   if(action==='potential-recalculate'){syncPotential(true);syncGrowth();}
   if(action==='quick-open'){location.hash='quick/'+id+'/'+(row?.version??0);}
   if(action==='quick-full'&&row&&!quickState?.saving)showEditor(row);
-  if(action==='new-collaboration'&&row){const a=row.data;showEditor(null,'opportunity',{opportunityPurpose:'collaboration',accountId:a.id,name:'Colaboración con '+a.name,project:a.project,country:a.country,marketSector:a.marketSector,entityType:a.entityType,sector:a.sector,accountRole:accountRole(a),contacts:readContacts(a),channelType:'Venta directa',municipalityNotApplicable:true,forecastCategory:'Fuera de previsión'});}
+  if(action==='new-collaboration'&&row){const a=row.data;showEditor(null,'opportunity',{opportunityPurpose:'collaboration',accountId:a.id,name:'Colaboración con '+a.name,project:a.project,country:a.country,marketSector:a.marketSector,entityType:a.entityType,sector:a.sector,accountRole:accountRole(a),contacts:initialDealPeople(a),channelType:'Venta directa',municipalityNotApplicable:true,forecastCategory:'Fuera de previsión'});}
   if(action==='directory-account-new'){showDirectoryAccount();return;}
   if(action==='directory-account-edit'){showDirectoryAccount(id);return;}
   if(action==='directory-new'){showDirectoryContact();return;}
@@ -1015,7 +1035,9 @@ document.addEventListener('click',async e=>{
     if(!contact||!directoryState.accounts.some(a=>a.id===contact.account_id))return;
     $('directory-dialog').close();
     directoryEditing=null;
-    showEditor(null,'opportunity',{stage:'Cualificación',channelType:'Venta directa',forecastCategory:'Fuera de previsión'});
+    const preferred=directoryFilters.project||contact.data.assignedProjectId;
+    const projectName=contactProjectOptions().find(([key])=>key===preferred)?.[1]||'';
+    showEditor(null,'opportunity',{project:projectName,stage:'Cualificación',channelType:'Venta directa',forecastCategory:'Fuera de previsión'});
     const picker=$('editor').querySelector('[data-existing-contact]');
     picker.value=contact.id;
     picker.dispatchEvent(new Event('change',{bubbles:true}));
@@ -1075,7 +1097,7 @@ addEventListener('crm-locked',()=>{
   $('modal-content').textContent='';
 });
 setInterval(()=>{
-  if(view!=='quick'&&crmConnection.isSignedIn()&&!document.hidden&&!$('modal').open&&!document.querySelector('#relationship-dialog[open],#directory-dialog[open],#contact-interaction-dialog[open],#contact-export-dialog[open],#csv-campaign-dialog[open],#campaign-bulk-dialog[open]')&&!document.activeElement?.matches('input,select,textarea'))load();
+  if(view!=='quick'&&crmConnection.isSignedIn()&&!document.hidden&&!$('modal').open&&!document.querySelector('#relationship-dialog[open],#directory-dialog[open],#contact-interaction-dialog[open],#contact-export-dialog[open],#csv-campaign-dialog[open],#campaign-bulk-dialog[open],#di-dialog[open]')&&!document.activeElement?.matches('input,select,textarea'))load();
 },60000);
 
 
@@ -1231,7 +1253,7 @@ function customerResults(){
 function clients(){
   const advanced=[customerRole,customerMarket,customerActivity,customerEntity,customerChannel,customerPartner,...(clientTab==='partners'?[partnerCountry,partnerState]:[])].filter(Boolean).length;
   return head('Cuentas y licencias','Clientes finales y partners / distribuidores. El canal indica de dónde procede la relación.',
-    '<div class="top-actions">'+button('new-client','＋ Cuenta')+button('new-partner','＋ Partner / proveedor')+button('new-license','＋ Licencia','','primary')+'</div>')+
+    '<div class="top-actions">'+button('directory-import','Importar / exportar')+button('new-client','＋ Cuenta')+button('new-partner','＋ Partner / proveedor')+button('new-license','＋ Licencia','','primary')+'</div>')+
     '<div class="chips">'+[['','Todas las cuentas'],['Cliente final','Clientes finales'],['partners','Partners y proveedores']].map(([role,label])=>button('account-view',label,'data-key="'+role+'"',(role==='partners'?clientTab==='partners':clientTab==='clients'&&customerRole===role)?'selected':'')).join('')+
     button('client-tab','Licencias','data-key="licenses"',clientTab==='licenses'?'selected':'')+'</div>'+
     '<aside class="crm-context-note"><div><strong>Cuentas gestionadas en proyectos</strong><p class="sub">Aquí están los clientes, partners y licencias que gestionas. Si aún estás negociando representar a una empresa, mantenla en prospección hasta cerrar su contrato.</p></div>'+button('representation-prospects','Ir a Prospectos sin oportunidad')+'</aside>'+
@@ -1363,21 +1385,21 @@ function readStoredContacts(d){
 }
 
 function contactSummary(contacts){
-  return [...contacts].sort((a,b)=>Number(b.isPrimary===true)-Number(a.isPrimary===true)).map(c=>[c.name,c.role,c.email,c.phone].filter(Boolean).join(' · ')).join('\n');
+  return [...contacts].sort((a,b)=>Number(b.isPrimary===true)-Number(a.isPrimary===true)).map(c=>[c.name,c.role,c.email,c.phone,c.mobile].filter(Boolean).join(' · ')).join('\n');
 }
 
 function contactEditorRow(contact,profileOverride){
  const shownProfile=profileOverride&&typeof profileOverride==='object'?profileOverride:contact;
-  const controls=[['name','Nombre','text'],['lastName','Apellidos','text'],['role','Cargo','text'],['email','Email','email'],['phone','Teléfono','tel'],['department','Departamento','text']]
+  const controls=[['name','Nombre','text'],['lastName','Apellidos','text'],['role','Cargo','text'],['email','Email','email'],['phone','Teléfono','tel'],['mobile','Móvil','tel'],['department','Departamento','text']]
     .map(([key,label,type])=>'<label>'+label+'<input data-contact="'+key+'" type="'+type+'" value="'+esc((key==='name'?(Object.hasOwn(contact,'firstName')?contact.firstName:contact.name):contact[key])||'')+'"></label>').join('');
-  return '<div class="contact-edit-row" data-original-contact="'+esc(JSON.stringify(contact))+'" data-original-profile="'+esc(JSON.stringify(relationshipProfile(shownProfile)))+'"><label class="primary-contact-choice"><input type="radio" name="contactPrimary" data-primary-contact'+(contact.isPrimary?' checked':'')+'> Contacto principal</label>'+controls+'<details class="contact-relationship"><summary>Relación comercial general</summary>'+relationshipFields(shownProfile,'contact')+'</details>'+
-    button('remove-contact','Quitar contacto','aria-label="Quitar este contacto"','text-button')+'</div>';
+  return '<div class="contact-edit-row" data-original-contact="'+esc(JSON.stringify(contact))+'" data-original-profile="'+esc(JSON.stringify(relationshipProfile(shownProfile)))+'"><label class="primary-contact-choice"><input type="radio" name="contactPrimary" data-primary-contact'+(contact.isPrimary?' checked':'')+'> Contacto principal</label>'+(contact.directoryContactId?'<small class="shared-person-note">Contacto vinculado · Los cambios de datos personales y relación general se aplican a sus proyectos. La selección de principal solo afecta a esta ficha.</small>':'')+controls+'<details class="contact-relationship"><summary>Relación comercial general</summary>'+relationshipFields(shownProfile,'contact')+'</details>'+
+    button('remove-contact',contact.directoryContactId?'Desvincular de esta ficha':'Quitar contacto','title="No elimina el contacto del directorio"','text-button')+'</div>';
 }
 
 function contactsEditor(contacts,data={}){
   return '<fieldset class="contacts-editor wide"><legend>Contactos</legend><div id="contact-editor-list">'+
     (contacts.length?contacts:[{}]).map((c,i)=>contactEditorRow({...c,isPrimary:c.isPrimary===true||(!contacts.some(p=>p.isPrimary===true)&&i===0)},relationshipContactDefaults(c,data))).join('')+'</div>'+
-    button('add-contact','＋ Añadir contacto')+directoryContactPicker()+'</fieldset>';
+    button('add-contact','＋ Crear contacto')+directoryContactPicker()+'</fieldset>';
 }
 
 function exportValue(row,key){
@@ -1823,7 +1845,7 @@ function selectMunicipality(input){
 }
 function showExpansion(row,expansion=true){
  showEditor(null,'opportunity');const a=row.data;
- editor.data={...editor.data,project:a.project,accountId:a.id,name:'Ampliación · '+a.name,contacts:readContacts(a),municipalityNotApplicable:a.municipalityNotApplicable===true,type:expansion?'Ampliación':'Por cualificar',stage:'Prospección',department:'Todo el Ayuntamiento',marketSector:classification(a).marketSector,entityType:classification(a).entityType,sector:classification(a).sector,country:a.country||'',...publicLocation(a),...channelDetails(a)};
+ editor.data={...editor.data,project:a.project,accountId:a.id,name:'Ampliación · '+a.name,contacts:initialDealPeople(a),municipalityNotApplicable:a.municipalityNotApplicable===true,type:expansion?'Ampliación':'Por cualificar',stage:'Prospección',department:'Todo el Ayuntamiento',marketSector:classification(a).marketSector,entityType:classification(a).entityType,sector:classification(a).sector,country:a.country||'',...publicLocation(a),...channelDetails(a)};
  $('editor').innerHTML=editorFields(editor.data)+saleCloseFields(editor.data)+'<p class="sub">Se vincula a la misma cuenta. La licencia y compras anteriores conservan su alcance. Al ganar la ampliación, actualiza la licencia con motivo de cambio o añade una licencia adicional según el contrato.</p><p id="form-error" class="error" role="alert"></p><div class="dialog-foot"><button type="submit" class="primary">Guardar ampliación</button></div>';
  document.querySelector('.dialog-head h2').textContent='Ampliación · '+a.name;syncMunicipalityVisibility();syncPotential();suggestOperationUsers();syncOperationValue();syncSaleClose();syncGrowth();
 }
@@ -2164,10 +2186,200 @@ function showRelationshipEditor(key){const r=relationshipEntities().find(r=>r.ke
 document.addEventListener('submit',async e=>{if(e.target.id!=='relationship-form')return;e.preventDefault();const f=e.target,save=f.querySelector('[type=submit]');save.disabled=true;try{const profile=relationshipRead(f);if(relationshipEdit.directoryAccountId||relationshipEdit.directoryContactId){await crmConnection.request('rpc/crm_directory_profile',{method:'POST',body:JSON.stringify({p_kind:relationshipEdit.kind,p_id:relationshipEdit.directoryContactId||relationshipEdit.directoryAccountId,p_version:relationshipEdit.directoryVersion,p_profile:profile})});}else await crmConnection.request('rpc/crm_relationship_update',{method:'POST',body:JSON.stringify({p_targets:relationshipEdit.targets,p_profile:profile})});$('relationship-dialog').close();relationshipEdit=null;await load();toast('Relación comercial actualizada');}catch(error){f.querySelector('.error').textContent=error.message;save.disabled=false;}});
 
 function directoryPersonKey(c){const name=Object.hasOwn(c,'firstName')?[c.firstName,c.lastName].filter(Boolean).join(' '):c.name||'';return (c.email?String(c.email).trim().toLowerCase()+'|':'')+relationshipNormalize(name)+(!c.email?'|'+String(c.phone||'').replace(/\D/g,''):'');}
-function directoryOverlay(contacts,d){if(!directoryReady)return contacts;return contacts.map(c=>{const link=directoryState.links.find(l=>l.active&&l.recordId===d.id&&l.contactId&&directoryPersonKey(l.snapshot)===directoryPersonKey(c));const expected=d.directoryAccountId||directoryState.links.find(l=>l.recordId===d.id&&!l.contactId)?.accountId;const master=[c.directoryContactId,link?.contactId].map(id=>directoryState.contacts.find(p=>p.id===id)).find(p=>p&&(!expected||p.account_id===expected));if(!master)return c;const merged={...c,...master.data,directoryContactId:master.id,directoryContactVersion:master.version,directorySourceSnapshot:c};delete merged.assignedProjectId;if(Object.hasOwn(c,'isPrimary'))merged.isPrimary=c.isPrimary;else delete merged.isPrimary;merged.name=Object.hasOwn(merged,'firstName')?[merged.firstName,merged.lastName].filter(Boolean).join(' '):merged.name||'';return merged;});}
+// Rebuild when either data source is refreshed. Never infer personal links by company name.
+let contactIndex=null;
+function contactLinks(){
+ if(contactIndex?.rows===rows&&contactIndex.directory===directoryState)return contactIndex;
+ const people=new Map(directoryState.contacts.map(c=>[c.id,c]));
+ const accounts=new Map(directoryState.accounts.map(a=>[a.id,a]));
+ const records=new Map(rows.map(r=>[r.record_id,r.data]));
+ const linked=new Map(),bySource=new Map(),byCompany=new Map();
+ for(const link of directoryState.links){
+  if(!bySource.has(link.recordId))bySource.set(link.recordId,[]);
+  bySource.get(link.recordId).push(link);
+  const d=records.get(link.recordId);
+  if(!link.active||!['client','opportunity'].includes(d?.kind))continue;
+  if(!byCompany.has(link.accountId))byCompany.set(link.accountId,new Map());
+  byCompany.get(link.accountId).set(d.id,d);
+  if(!link.contactId||people.get(link.contactId)?.account_id!==link.accountId)continue;
+  if(!linked.has(link.contactId))linked.set(link.contactId,new Map());
+  linked.get(link.contactId).set(d.id,d);
+ }
+ contactIndex={rows,directory:directoryState,people,accounts,linked,bySource,byCompany};
+ return contactIndex;
+}
+addEventListener('crm-locked',()=>{contactIndex=null;});
+function linkedRecords(id,projectFilter=''){
+ const values=contactLinks().linked.get(id)?.values()||[];
+ return [...values].filter(d=>!projectFilter||d.project===contactProjectName(projectFilter));
+}
+function contactBusiness(r){
+ const deals=linkedRecords(r.directoryContactId,directoryFilters.project).filter(d=>d.kind==='opportunity');
+ const accounts=[...(contactLinks().byCompany.get(r.account.directoryAccountId)?.values()||[])];
+ const current=(!directoryFilters.project&&contactLinks().accounts.get(r.account.directoryAccountId)?.data.clientStatus==='Actual')||accounts.some(d=>d.kind==='client'&&d.clientStatus==='Actual'&&(!directoryFilters.project||d.project===contactProjectName(directoryFilters.project)));
+ const parts=current?['Cliente actual']:[];
+ for(const [bucket,label] of [['open','abierta'],['closed','cerrada'],['paused','en pausa']]){
+  const n=deals.filter(d=>pipelineMatches(d,bucket)).length;
+  if(n)parts.push(n+' '+(n===1?'oportunidad':'oportunidades')+' '+label+(n>1&&bucket!=='paused'?'s':''));
+ }
+ if(!deals.length)parts.push('Sin oportunidad');
+ return '<small class="linked-business">'+esc(parts.join(' · '))+'</small>';
+}
+function pipelinePerson(d){
+ if(d.kind!=='opportunity')return '';
+ const c=readContacts(d).find(x=>x.name||x.email||x.phone||x.mobile);
+ if(!c)return '';
+ const index=directoryReady?contactLinks():null;
+ const master=index?.people.get(c.directoryContactId);
+ const linked=master&&index.linked.get(master.id)?.has(d.id);
+ const title=esc(c.name||c.email||'Contacto');
+ const name=linked?button('directory-edit',title,'data-id="'+esc(master.id)+'"','contact-name-link'):title;
+ const blocked=!linked||[master.data,index.accounts.get(master.account_id)?.data||{}].some(x=>
+   x.generalStatus==='No contactar'||x.prospectStatus==='No contactar'||x.commercialOpenness==='No desea recibir nuevas propuestas'||x.emailCampaignStatus==='No enviar / Baja');
+ const phone=String(c.mobile||c.phone||'').replace(/[\s().-]/g,'');
+ const mail=String(c.email||'').trim();
+ const shortcuts=blocked?(linked?'Contacto restringido':'Sin vínculo confirmado'):[
+  /^\+?\d{6,15}$/.test(phone)?'<a href="tel:'+phone+'">Llamar</a>':'',
+  /^[^\s@?&#]+@[^\s@?&#]+$/.test(mail)?'<a href="mailto:'+encodeURIComponent(mail).replace('%40','@')+'">Correo</a>':''
+ ].filter(Boolean).join(' · ');
+ return '<div class="pipeline-person">'+name+(c.role?' · '+esc(c.role):'')+(shortcuts?'<div>'+shortcuts+'</div>':'')+'</div>';
+}
+function contactJourney(row){
+ const linked=linkedRecords(row.id),parents=new Map(linked.map(d=>[d.id,d]));
+ const deals=linked.filter(d=>d.kind==='opportunity');
+ const cards=deals.map(d=>'<div class="record">'+button('directory-open-source',esc(d.name),'data-id="'+esc(d.id)+'"')+' '+esc(d.project)+' '+tag(d.stage||'Sin etapa')+'</div>').join('');
+ const events=(Array.isArray(row.data.contactInteractions)?row.data.contactInteractions:[]).map(x=>({
+  date:x.date,type:x.type,detail:x.note,status:x.status,origin:'Contacto · '+(contactProjectName(x.projectId)||'Sin proyecto indicado')
+ }));
+ for(const {data:d} of rows){
+  const source=parents.get(d.parentId);
+  if(d.kind!=='activity'||!source)continue;
+  events.push({date:d.date,type:d.type,detail:d.description,status:d.responseStatus,
+   origin:[source.project,source.kind==='client'?'Cuenta':'Oportunidad',source.name].filter(Boolean).join(' · ')});
+ }
+ events.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+ return '<section class="contact-journey"><h3>Oportunidades vinculadas ('+deals.length+')</h3>'+(cards||'<p>Sin oportunidades vinculadas.</p>')+
+ '<details open><summary>Historial unificado ('+events.length+')</summary><p class="sub">Las actividades de una ficha pueden corresponder a otros interlocutores.</p>'+
+ events.map(x=>'<article><small>'+esc(x.origin)+'</small><div><b>'+esc([x.date,x.type].filter(Boolean).join(' · '))+'</b> '+esc(x.status)+'</div><p>'+esc(x.detail||'Sin nota')+'</p></article>').join('')+'</details></section>';
+}
+function sharedContactSnapshot(data){
+ const keys=['name',...sharedPersonFields,...relationshipKeys,'profileUpdatedAt','prospectStatus','emailCampaignStatus'];
+ return Object.fromEntries(keys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]));
+}
+function directoryOverlay(contacts,d){
+ if(!directoryReady)return contacts;
+ const {bySource,people}=contactLinks(),links=bySource.get(d.id)||[];
+ return contacts.map(c=>{
+  const exact=links.filter(l=>l.active&&l.contactId&&l.snapshot&&directoryPersonKey(l.snapshot)===directoryPersonKey(c));
+  const id=c.directoryContactId||(exact.length===1?exact[0].contactId:null);
+  const master=people.get(id);
+  const expected=d.directoryAccountId||links.find(l=>l.active&&!l.contactId)?.accountId;
+  if(!master||(expected&&master.account_id!==expected)||links.some(l=>l.contactId===id&&!l.active)&&!links.some(l=>l.contactId===id&&l.active))return c;
+  const merged={...c,...sharedContactSnapshot(master.data),directoryContactId:id,directoryContactVersion:master.version,directorySourceSnapshot:c};
+  // A cleared directory field must not resurrect the old value saved in a project.
+  for(const key of sharedPersonFields)if(!Object.hasOwn(master.data,key))delete merged[key];
+  if(!Object.hasOwn(master.data,'firstName'))merged.name=master.data.name||'';
+  delete merged.assignedProjectId;
+  if(Object.hasOwn(c,'isPrimary'))merged.isPrimary=c.isPrimary;else delete merged.isPrimary;
+  merged.name=Object.hasOwn(merged,'firstName')?[merged.firstName,merged.lastName].filter(Boolean).join(' '):merged.name||'';
+  return merged;
+ });
+}
+const sharedPersonFields=['firstName','lastName','role','department','email','phone','mobile'];
+function directoryReadContactEdit(el){
+ const shown=JSON.parse(el.dataset.originalContact||'{}');
+ const result={...(shown.directorySourceSnapshot||shown)};
+ delete result.directorySourceSnapshot;
+ const change={},linked=Boolean(shown.directoryContactId);
+ for(const key of sharedPersonFields){
+  const first=key==='firstName';
+  const value=el.querySelector('[data-contact="'+(first?'name':key)+'"]').value.trim();
+  const original=first&&!Object.hasOwn(shown,key)?shown.name:shown[key];
+  if(value!==String(original||''))change[key]=value;
+  if(!linked||change[key]!==undefined)result[key]=value;
+ }
+ const profile=relationshipRead(el,'data-contact-profile');
+ const before=relationshipProfile(JSON.parse(el.dataset.originalProfile||'{}'));
+ for(const key of relationshipKeys){
+  if(JSON.stringify(profile[key])!==JSON.stringify(before[key]))change[key]=profile[key];
+ }
+ if(relationshipProfileChanged(before,profile)){
+  Object.assign(result,linked?change:profile,{profileUpdatedAt:new Date().toISOString()});
+ }
+ if(linked){
+  result.directoryContactId=shown.directoryContactId;
+  result.directoryContactVersion=shown.directoryContactVersion;
+  result.directoryHasEdits=Object.keys(change).length>0;
+  if(result.directoryHasEdits){
+   for(const k of sharedPersonFields)if(!Object.hasOwn(shown,k))delete result[k];
+   // Use current shared values rather than replaying stale project snapshots.
+   for(const k of [...sharedPersonFields,...relationshipKeys,'prospectStatus','emailCampaignStatus']){
+    if(Object.hasOwn(shown,k))result[k]=shown[k];
+   }
+   if(!Object.hasOwn(shown,'firstName'))result.firstName=shown.name||'';
+   Object.assign(result,change);
+   pendingPersonEdits.set(result,change);
+  }
+ }
+ if(!linked||result.directoryHasEdits)result.name=[result.firstName,result.lastName].filter(Boolean).join(' ');
+ result.isPrimary=el.querySelector('[data-primary-contact]')?.checked===true;
+ return result;
+}
+const pendingPersonEdits=new WeakMap();
+function preparePersonEdits(contacts){
+ const edits=[];
+ for(const person of contacts){
+  const changes=pendingPersonEdits.get(person);
+  if(!changes)continue;
+  const master=directoryState.contacts.find(x=>x.id===person.directoryContactId);
+  if(!directoryReady||!master||master.version==null||master.version!==person.directoryContactVersion)
+   throw Error('El contacto ha cambiado o no está disponible. Actualiza antes de guardar.');
+  if(master.data.generalStatus==='No contactar'&&changes.generalStatus&&changes.generalStatus!=='No contactar')
+   throw Error('Para retirar «No contactar», revisa primero la ficha central en Contactos.');
+  if(changes.generalStatus==='No contactar'){
+   changes.prospectStatus=person.prospectStatus='No contactar';
+   changes.nextContact=person.nextContact='';
+  }
+  edits.push({id:master.id,account:master.account_id,version:master.version,changes});
+ }
+ return edits;
+}
+async function verifyPersonEdits(edits){
+ if(!edits?.length||!crmConnection.isSignedIn())return;
+ const check=({id,account,changes})=>{
+  const c=directoryState.contacts.find(x=>x.id===id&&x.account_id===account);
+  return directoryReady&&c&&Object.keys(changes).every(k=>
+   JSON.stringify(c.data[k]??'')===JSON.stringify(changes[k]));
+ };
+ for(const edit of edits){
+  if(!crmConnection.isSignedIn())return;
+  if(check(edit))continue;
+  const c=directoryState.contacts.find(x=>x.id===edit.id&&x.account_id===edit.account);
+  const a=directoryState.accounts.find(x=>x.id===edit.account);
+  const warning='La ficha comercial se guardó, pero no se pudo confirmar la actualización del contacto. Revisa Contactos antes de continuar.';
+  if(!directoryReady||!c||!a||a.version==null||c.version!==edit.version){alert(warning);continue;}
+  // Older directory triggers may leave the master unchanged. Never replay a second record save.
+  if(!confirm('La ficha comercial se guardó. El directorio aún no refleja la edición de '+(c.data.name||c.data.email||'este contacto')+'. ¿Aplicar los cambios al contacto central en todos sus proyectos?'))continue;
+  const data={...c.data,...edit.changes};
+  if('firstName' in edit.changes||'lastName' in edit.changes){
+   if(!Object.hasOwn(data,'firstName'))data.firstName=data.name||'';
+   data.name=[data.firstName,data.lastName].filter(Boolean).join(' ');
+  }
+  if(relationshipKeys.some(k=>k in edit.changes))data.profileUpdatedAt=new Date().toISOString();
+  try{
+   await crmConnection.request('rpc/crm_directory_save',{method:'POST',body:JSON.stringify({
+    p_account_id:a.id,p_account_version:a.version,p_account:null,p_contact_id:c.id,p_contact_version:c.version,p_contact:data
+   })});
+   await load();
+   if(!check(edit)&&crmConnection.isSignedIn())alert(warning);
+  }catch(e){if(crmConnection.isSignedIn())alert(warning+' '+e.message);}
+ }
+}
+
 function directoryRelationships(){
  const accounts=new Map(),output=[],byAccount=new Map(),byContact=new Map();
  for(const link of directoryState.links){
+  if(link.active===false)continue;
   for(const [index,id] of [[byAccount,link.accountId],[byContact,link.contactId]]){
    if(!index.has(id))index.set(id,[]);
    index.get(id).push(link);
@@ -2177,24 +2389,111 @@ function directoryRelationships(){
  for(const row of directoryState.contacts){const a=accounts.get(row.account_id);if(!a)continue;const d=row.data,merged={...a.profile};for(const k of relationshipKeys)if(Object.hasOwn(d,k))merged[k]=d[k];const links=byContact.get(row.id)||[],assignedProject=contactProjectName(d.assignedProjectId),person={kind:'contact',key:'directory-contact:'+row.id,directoryContactId:row.id,directoryVersion:row.version,account:a,name:(Object.hasOwn(d,'firstName')?[d.firstName,d.lastName].filter(Boolean).join(' '):d.name)||d.email||d.phone||'Contacto',email:d.email||'',phone:d.phone||'',department:d.department||a.department,profile:relationshipProfile({...merged,lastInteraction:d.lastInteraction||'',nextContact:d.nextContact||''}),assignedProject,projects:[...new Set([assignedProject,...links.map(l=>l.project)].filter(Boolean))],source:d.contactSource||a.source,targets:links.filter(l=>l.active&&l.recordId).map(l=>({id:l.recordId}))};person.blockedByAccount=relationshipBlocked(a.profile);person.eligible=relationshipEligible(person.profile)&&!person.blockedByAccount;a.contacts.push(person);output.push(person);}
  return output;
 }
-function directoryContactPicker(){return directoryReady?'<div class="existing-contact-picker"><label>Contacto existente<select data-existing-contact><option value="">Seleccionar de la base de contactos</option>'+directoryState.contacts.map(c=>{const a=directoryState.accounts.find(a=>a.id===c.account_id);return '<option value="'+esc(c.id)+'">'+esc((c.data.name||c.data.email||'Contacto')+' · '+(a?.data.name||'Cuenta')+' · '+(c.data.email||'Sin email')+' · '+(c.data.phone||''))+'</option>';}).join('')+'</select></label><small>Reutiliza la misma persona; guarda la ficha para vincularla.</small></div>':'';}
+function directoryContactPicker(){
+ return directoryReady?'<input type="hidden" data-existing-contact>'+button('choose-people','Vincular contactos existentes'):'';
+}
+function sourceCompany(record){
+ if(!record||!directoryReady)return '';
+ const ids=new Set(directoryState.links.filter(l=>l.active&&l.recordId===record.id&&l.accountId).map(l=>l.accountId));
+ if(record.directoryAccountId)ids.add(record.directoryAccountId);
+ return ids.size===1?[...ids][0]:'';
+}
+function contactAccountContext(){
+ const form=$('editor'),id=form?.elements.accountId?.value||form?.elements.clientId?.value;
+ return sourceCompany(id?get(id)?.data:editor?.data);
+}
+function initialDealPeople(account){
+ // Keep legacy contacts that have no entry in the central directory.
+ return readContacts(account).filter(c=>!c.directoryContactId||!sourceCompany(account));
+}
+function availablePeople(company){
+ const ids=new Set(),emails=new Set();
+ for(const row of $('contact-editor-list').querySelectorAll('[data-original-contact]')){
+  const original=JSON.parse(row.dataset.originalContact);
+  if(original.directoryContactId)ids.add(original.directoryContactId);
+  const email=normalizeContactEmail(row.querySelector('[data-contact="email"]').value);
+  if(email)emails.add(email);
+ }
+ return directoryState.contacts.filter(c=>c.account_id===company&&!ids.has(c.id)&&!emails.has(normalizeContactEmail(c.data.email)));
+}
+function chooseAccountPeople(){
+ const company=contactAccountContext(),account=directoryState.accounts.find(a=>a.id===company);
+ if(!account){toast('Selecciona una cuenta vinculada al directorio o guarda la cuenta nueva primero.');return;}
+ const form=$('editor'),people=availablePeople(company);
+ const dialog=document.createElement('dialog');
+ dialog.id='choose-people-dialog';
+ dialog.setAttribute('aria-labelledby','choose-people-heading');
+ dialog.innerHTML='<h2 id="choose-people-heading">Vincular contactos existentes</h2><p></p>'+
+  '<label>Buscar por nombre, cargo, departamento o correo<input type="search" autocomplete="off"></label>'+
+  '<div class="people-results"></div><p role="status"></p><div class="chips"><button type="button">Cancelar</button><button type="button" class="primary" disabled>Vincular seleccionados</button></div>';
+ dialog.querySelector('p').textContent=account.data.name+' · Todos los proyectos de esta cuenta. Guarda la ficha para confirmar los vínculos.';
+ const search=dialog.querySelector('input'),list=dialog.querySelector('.people-results'),[cancel,apply]=dialog.querySelectorAll('button');
+ const profiles=new Map(directoryRelationships().filter(r=>r.kind==='contact'&&r.account.directoryAccountId===company).map(r=>[r.directoryContactId,r]));
+ const selected=new Set();
+ const update=()=>{
+  apply.disabled=!selected.size;
+  apply.textContent='Vincular seleccionados ('+selected.size+')';
+  dialog.querySelector('[role=status]').textContent=!people.length?'No quedan contactos disponibles en esta cuenta.':list.childElementCount+' resultados · '+selected.size+' seleccionados en total';
+ };
+ const draw=()=>{
+  const words=contactSearchText(search.value).split(' ');
+  list.innerHTML=people.map(({id,data:d})=>{
+   const profile=profiles.get(id);
+   const name=[d.firstName,d.lastName].filter(Boolean).join(' ')||d.name||d.email||d.phone||d.mobile||'Sin nombre';
+   const details=[d.role,d.department,d.email,d.phone,d.mobile].filter(Boolean).join(' · ');
+   if(!words.every(w=>contactSearchText(name+' '+details).includes(w)))return '';
+   return '<label><input type="checkbox" value="'+esc(id)+'" '+(selected.has(id)?'checked':'')+'><span><b>'+esc(name)+'</b><small>'+esc(details)+'</small><small>'+esc(profile?.projects.join(' · ')||'Sin proyecto')+(profile&&outreachBlocked(profile)?' · Contacto restringido':'')+'</small></span></label>';
+  }).join('');
+  update();
+ };
+ search.oninput=draw;
+ list.onchange=e=>{const box=e.target;if(box.checked)selected.add(box.value);else selected.delete(box.value);update();};
+ cancel.onclick=()=>dialog.close();
+ apply.onclick=()=>{
+  if(form!==$('editor')||!directoryReady||contactAccountContext()!==company){dialog.close();toast('La cuenta ha cambiado. Vuelve a seleccionar los contactos.');return;}
+  const available=new Map(availablePeople(company).map(c=>[c.id,c]));
+  const chosen=[...selected].map(id=>available.get(id));
+  if(chosen.some(c=>!c)){dialog.close();toast('La selección ha cambiado. Vuelve a revisarla.');return;}
+  const emails=chosen.map(c=>normalizeContactEmail(c.data.email)).filter(Boolean);
+  if(new Set(emails).size!==emails.length){dialog.querySelector('[role=status]').textContent='Hay correos repetidos. Selecciona solo una ficha de cada persona.';return;}
+  const picker=form.querySelector('[data-existing-contact]');
+  for(const person of chosen){
+   picker.value=person.id;
+   picker.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  dialog.close();
+  $('contact-editor-list').lastElementChild?.scrollIntoView({block:'nearest'});
+  toast('Contactos añadidos a la ficha. Guarda los cambios para confirmar.');
+ };
+ document.body.append(dialog);
+ dialog.onclose=()=>dialog.remove();
+ draw();dialog.showModal();search.focus();
+}
+addEventListener('crm-locked',()=>$('choose-people-dialog')?.remove());
+
 function outreachBlocked(r){const contact=directoryState.contacts.find(c=>c.id===r.directoryContactId)?.data||{},account=directoryState.accounts.find(a=>a.id===r.account.directoryAccountId)?.data||{};return [r.profile,r.account.profile].some(p=>p.generalStatus==='No contactar'||p.commercialOpenness==='No desea recibir nuevas propuestas')||contact.prospectStatus==='No contactar'||account.prospectStatus==='No contactar'||contact.emailCampaignStatus==='No enviar / Baja'||account.emailCampaignStatus==='No enviar / Baja';}
+function excludesProspect(d){
+ return d.kind==='opportunity'||(d.kind==='client'&&(d.stage!=='Prospección'||Boolean(d.clientStatus)||isPartnerAccount(d)||
+ rows.some(x=>x.data.kind==='license'&&x.data.clientId===d.id||x.data.kind==='opportunity'&&x.data.accountId===d.id)));
+}
 function directoryIsProspect(r){
  if(r.kind!=='contact'||outreachBlocked(r))return false;
  const a=directoryState.accounts.find(a=>a.id===r.account.directoryAccountId),email=normalizeContactEmail(r.email);
  if(['Partner / distribuidor','Partner','Proveedor'].includes(a?.data.accountRole)||a?.data.clientStatus==='Actual'||a?.data.customerRelationship==='Cliente actual')return false;
- const accountLinks=directoryState.links.filter(l=>l.accountId===a?.id);
- if(accountLinks.some(l=>{const d=get(l.recordId)?.data;return d?.kind==='client'||!d&&!l.contactId;}))return false;
- const links=directoryState.links.filter(l=>l.contactId===r.directoryContactId);
+ const accountLinks=directoryState.links.filter(l=>l.active&&l.accountId===a?.id);
+ if(accountLinks.some(l=>{const d=get(l.recordId)?.data;return d?excludesProspect(d):!l.contactId;}))return false;
+ const links=directoryState.links.filter(l=>l.active&&l.contactId===r.directoryContactId);
  if(links.some(l=>{const d=get(l.recordId)?.data;return !d||d.kind==='opportunity';}))return false;
  // También cubre copias antiguas del mismo email previas a la consulta 34.
- if(email&&rows.some(row=>['client','opportunity'].includes(row.data.kind)&&readStoredContacts(row.data).some(c=>normalizeContactEmail(c.email)===email)))return false;
+ if(email&&rows.some(row=>excludesProspect(row.data)&&readStoredContacts(row.data).some(c=>normalizeContactEmail(c.email)===email)))return false;
  return true;
 }
 function monthsBefore(n){const date=new Date(today()+'T12:00Z'),day=date.getUTCDate();date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()-n);const last=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate();date.setUTCDate(Math.min(day,last));return date.toISOString().slice(0,10);}
 function prospectAgeMatches(r,key=prospectAge){const last=r.profile.lastInteraction;return key==='all'||(key==='none'?!last:key==='week'?r.profile.nextContact&&r.profile.nextContact<=week()[1]:Boolean(last)&&last<=monthsBefore(key==='six'?6:3));}
-function directoryContactMatches(r){const p=r.profile;return contactView==='prospects'?directoryIsProspect(r)&&prospectAgeMatches(r):contactView==='week'?!outreachBlocked(r)&&p.nextContact&&p.nextContact<=week()[1]:contactView==='missing'?!p.nextContact:contactView==='blocked'?outreachBlocked(r):true;}
-function directoryQuickViews(){const people=directoryRelationships().filter(r=>r.kind==='contact');return '<div class="chips contact-views" aria-label="Vistas de contactos">'+[['all','Todos'],['prospects','Prospectos sin oportunidad'],['week','Contactar esta semana'],['missing','Sin próximo contacto'],['blocked','No contactar']].map(([key,label])=>{const before=contactView;contactView=key;const n=key==='prospects'?people.filter(directoryIsProspect).length:people.filter(directoryContactMatches).length;contactView=before;return button('contact-view',label+' <span class="view-count">'+n+'</span>','data-key="'+key+'" aria-pressed="'+(contactView===key)+'"',contactView===key?'selected':'');}).join('')+'</div>';}
+function directoryContactMatches(r){const p=r.profile;
+ if(['open','closed'].includes(contactView))return linkedRecords(r.directoryContactId,directoryFilters.project).some(d=>d.kind==='opportunity'&&pipelineMatches(d,contactView));
+ return contactView==='prospects'?directoryIsProspect(r)&&prospectAgeMatches(r):contactView==='week'?!outreachBlocked(r)&&p.nextContact&&p.nextContact<=week()[1]:contactView==='missing'?!p.nextContact:contactView==='blocked'?outreachBlocked(r):true;}
+function directoryQuickViews(){const people=directoryRelationships().filter(r=>r.kind==='contact');return '<div class="chips contact-views" aria-label="Vistas de contactos">'+[['all','Todos'],['open','Con oportunidades abiertas'],['closed','Con oportunidades cerradas'],['prospects','Prospectos sin oportunidad'],['week','Contactar esta semana'],['missing','Sin próximo contacto'],['blocked','No contactar']].map(([key,label])=>{const before=contactView;contactView=key;const n=key==='prospects'?people.filter(directoryIsProspect).length:people.filter(directoryContactMatches).length;contactView=before;return button('contact-view',label+' <span class="view-count">'+n+'</span>','data-key="'+key+'" aria-pressed="'+(contactView===key)+'"',contactView===key?'selected':'');}).join('')+'</div>';}
 const froamFields=[
  ['froamTeam','Equipo al que anima','text',150],
  ['froamTeamCountry','País del equipo','text',80],
@@ -2248,7 +2547,7 @@ document.addEventListener('input',e=>{
  if(e.target.matches('#directory-form [name=accountCountry],#directory-form [name=froamDirectForm]'))syncFroamContactForm(e.target.form);
 });
 
-function directoryBaseSelection(ignoreStatus=false){return directoryRelationships().filter(r=>r.kind==='contact'&&directoryContactMatches(r)&&contactProjectMatches(r,directoryFilters.project)&&froamDirectoryMatch(r)&&(ignoreStatus||!directoryFilters.status||directoryProspectStatus(r)===directoryFilters.status)&&(!directoryFilters.query||relationshipNormalize([r.name,r.email,r.phone,r.department,r.account.name].join(' ')).includes(relationshipNormalize(directoryFilters.query)))&&(!directoryFilters.account||directoryState.contacts.find(c=>c.id===r.directoryContactId)?.account_id===directoryFilters.account)&&(!directoryFilters.country||r.account.country===directoryFilters.country)&&(!directoryFilters.sector||directoryAccountSector(r)===directoryFilters.sector)&&(!directoryFilters.department||r.department===directoryFilters.department)&&(!directoryFilters.campaign||directoryCampaignStatus(r)===directoryFilters.campaign)).sort((a,b)=>directorySort==='name'?a.name.localeCompare(b.name,'es'):directorySort==='last'?(a.profile.lastInteraction||'9999').localeCompare(b.profile.lastInteraction||'9999')||a.name.localeCompare(b.name,'es'):(a.profile.nextContact||'9999').localeCompare(b.profile.nextContact||'9999')||a.name.localeCompare(b.name,'es'));}
+function directoryBaseSelection(ignoreStatus=false){return directoryRelationships().filter(r=>r.kind==='contact'&&directoryContactMatches(r)&&contactProjectMatches(r,directoryFilters.project)&&froamDirectoryMatch(r)&&(ignoreStatus||!directoryFilters.status||directoryProspectStatus(r)===directoryFilters.status)&&(!directoryFilters.query||relationshipNormalize([r.name,r.email,r.phone,contactLinks().people.get(r.directoryContactId)?.data.mobile,r.department,r.account.name].join(' ')).includes(relationshipNormalize(directoryFilters.query)))&&(!directoryFilters.account||directoryState.contacts.find(c=>c.id===r.directoryContactId)?.account_id===directoryFilters.account)&&(!directoryFilters.country||r.account.country===directoryFilters.country)&&(!directoryFilters.sector||directoryAccountSector(r)===directoryFilters.sector)&&(!directoryFilters.department||r.department===directoryFilters.department)&&(!directoryFilters.campaign||directoryCampaignStatus(r)===directoryFilters.campaign)).sort((a,b)=>directorySort==='name'?a.name.localeCompare(b.name,'es'):directorySort==='last'?(a.profile.lastInteraction||'9999').localeCompare(b.profile.lastInteraction||'9999')||a.name.localeCompare(b.name,'es'):(a.profile.nextContact||'9999').localeCompare(b.profile.nextContact||'9999')||a.name.localeCompare(b.name,'es'));}
 function directorySelection(ignoreStatus=false){
  const people=directoryBaseSelection(ignoreStatus);
  if(contactView!=='prospects'||prospectDisplay!=='companies'||!prospectTimingFilter)return people;
@@ -2258,7 +2557,7 @@ function directorySelection(ignoreStatus=false){
 function directoryAccountSector(r){const a=directoryState.accounts.find(a=>a.id===r.account.directoryAccountId);return a?.data.sector||directoryState.links.filter(l=>l.accountId===a?.id).map(l=>get(l.recordId)?.data.sector).find(Boolean)||'';}
 function directoryCampaignStatus(r){return directoryState.contacts.find(c=>c.id===r.directoryContactId)?.data.emailCampaignStatus||'Pendiente de revisar';}
 function directoryProspectViews(){if(contactView!=='prospects')return '';const people=directoryRelationships().filter(directoryIsProspect);return '<div class="chips prospect-age-views">'+[['all','Todos los prospectos'],['three','Sin contactar en 3 meses'],['six','Sin contactar en 6 meses'],['none','Sin interacción registrada'],['week','Esta semana y vencidos']].map(([key,label])=>button('prospect-age',label+' ('+people.filter(r=>prospectAgeMatches(r,key)).length+')','data-key="'+key+'"',prospectAge===key?'selected':'')).join('')+'</div>';}
-function directoryView(){if(!directoryReady)return head('Contactos','Directorio no disponible. Pulsa Actualizar y revisa el aviso de carga.');const entities=directoryRelationships(),people=directoryBaseSelection(),select=(key,label,values)=>'<label>'+label+'<select data-directory-filter="'+key+'">'+opts(values,directoryFilters[key]||'','Todos')+'</select></label>';return head('Contactos','Directorio común. En «Prospectos sin oportunidad» puedes hacer seguimiento antes de vincular una ficha a un proyecto.','<div class="top-actions">'+button('csv-campaigns','Campañas guardadas')+button('directory-account-new','＋ Nueva cuenta')+button('directory-new','＋ Nuevo contacto','','primary')+'</div>')+directoryQuickViews()+directoryProspectViews()+prospectDisplayControls()+'<section class="card"><div class="filters"><label class="filter-search">Buscar<input type="search" data-directory-filter="query" value="'+esc(directoryFilters.query)+'" placeholder="Nombre, email, cuenta o departamento"></label>'+select('account','Cuenta',directoryState.accounts.map(a=>[a.id,a.data.name]))+select('project','Proyecto',[['__none__','Sin proyecto'],...projects.filter(p=>p!=='FROAM'||froamRegistered()||entities.some(r=>r.projects.includes(p))).map(p=>[projectIds[p],p])])+select('country',directoryFilters.project==='froam'?'País de la peña':'País',[...new Set(directoryState.accounts.map(a=>a.data.country).filter(Boolean))].sort())+froamDirectoryFilters(entities,select)+select('sector','Sector',[...new Set(entities.filter(r=>r.kind==='contact').map(directoryAccountSector).filter(Boolean))].sort())+select('department','Departamento',[...new Set(entities.filter(r=>r.kind==='contact').map(r=>r.department).filter(Boolean))].sort())+select('status','Estado del contacto',prospectStatuses.map(status=>[status,status+' ('+directorySelection(true).filter(r=>directoryProspectStatus(r)===status).length+')']))+select('campaign','Estado de email',emailCampaignStatuses)+'</div><div class="chips"><label>Ordenar<select id="directory-sort">'+opts([['next','Próximo contacto'],['last','Última interacción más antigua'],['name','Nombre']],directorySort)+'</select></label>'+button('directory-export','Exportar contactos')+button('campaign-bulk-open','Marcar seleccionados como aptos','id="campaign-bulk-open" disabled')+'<span id="directory-export-count" class="sub"></span></div><p class="sub">Selecciona contactos o exporta los resultados filtrados. Elige los campos antes de descargar.</p><div id="directory-results">'+directoryResults(people)+'</div><details><summary>Cuentas independientes ('+directoryState.accounts.length+')</summary>'+entities.filter(a=>a.kind==='account').map(a=>'<div class="record"><div><strong>'+esc(a.name)+'</strong><p class="sub">'+esc(a.country||'Sin país')+' · '+a.contacts.length+' contactos</p></div>'+button('directory-account-edit','Abrir cuenta','data-id="'+esc(a.directoryAccountId)+'"')+'</div>').join('')+'</details></section>';}
+function directoryView(){if(!directoryReady)return head('Contactos','Directorio no disponible. Pulsa Actualizar y revisa el aviso de carga.');const entities=directoryRelationships(),people=directoryBaseSelection(),select=(key,label,values)=>'<label>'+label+'<select data-directory-filter="'+key+'">'+opts(values,directoryFilters[key]||'','Todos')+'</select></label>';return head('Contactos','Directorio común. En «Prospectos sin oportunidad» puedes hacer seguimiento antes de vincular una ficha a un proyecto.','<div class="top-actions">'+button('directory-import','Importar / exportar')+button('csv-campaigns','Campañas guardadas')+button('directory-account-new','＋ Nueva cuenta')+button('directory-new','＋ Nuevo contacto','','primary')+'</div>')+directoryQuickViews()+directoryProspectViews()+prospectDisplayControls()+'<section class="card"><div class="filters"><label class="filter-search">Buscar<input type="search" data-directory-filter="query" value="'+esc(directoryFilters.query)+'" placeholder="Nombre, email, cuenta o departamento"></label>'+select('account','Cuenta',directoryState.accounts.map(a=>[a.id,a.data.name]))+select('project','Proyecto',[['__none__','Sin proyecto'],...projects.filter(p=>p!=='FROAM'||froamRegistered()||entities.some(r=>r.projects.includes(p))).map(p=>[projectIds[p],p])])+select('country',directoryFilters.project==='froam'?'País de la peña':'País',[...new Set(directoryState.accounts.map(a=>a.data.country).filter(Boolean))].sort())+froamDirectoryFilters(entities,select)+select('sector','Sector',[...new Set(entities.filter(r=>r.kind==='contact').map(directoryAccountSector).filter(Boolean))].sort())+select('department','Departamento',[...new Set(entities.filter(r=>r.kind==='contact').map(r=>r.department).filter(Boolean))].sort())+select('status','Estado del contacto',prospectStatuses.map(status=>[status,status+' ('+directorySelection(true).filter(r=>directoryProspectStatus(r)===status).length+')']))+select('campaign','Estado de email',emailCampaignStatuses)+'</div><div class="chips"><label>Ordenar<select id="directory-sort">'+opts([['next','Próximo contacto'],['last','Última interacción más antigua'],['name','Nombre']],directorySort)+'</select></label>'+button('directory-export','Exportar contactos')+button('campaign-bulk-open','Marcar seleccionados como aptos','id="campaign-bulk-open" disabled')+'<span id="directory-export-count" class="sub"></span></div><p class="sub">Selecciona contactos o exporta los resultados filtrados. Elige los campos antes de descargar.</p><div id="directory-results">'+directoryResults(people)+'</div><details><summary>Cuentas independientes ('+directoryState.accounts.length+')</summary>'+entities.filter(a=>a.kind==='account').map(a=>'<div class="record"><div><strong>'+esc(a.name)+'</strong><p class="sub">'+esc(a.country||'Sin país')+' · '+a.contacts.length+' contactos</p></div>'+button('directory-account-edit','Abrir cuenta','data-id="'+esc(a.directoryAccountId)+'"')+'</div>').join('')+'</details></section>';}
 function prospectDisplayControls(){
  if(contactView!=='prospects')return '';
  return '<div class="chips prospect-display" role="group" aria-label="Agrupar prospectos">'+
@@ -2337,10 +2636,10 @@ function directoryTable(people){
  const size=100,pages=Math.ceil(people.length/size);
  contactPage=Math.max(0,Math.min(contactPage,pages-1));
  const controls=pages>1?'<div class="contact-pages"><button type="button" data-contact-page="'+(contactPage-1)+'" '+(!contactPage?'disabled':'')+'>Anterior</button> Página '+(contactPage+1)+' de '+pages+' <button type="button" data-contact-page="'+(contactPage+1)+'" '+(contactPage+1>=pages?'disabled':'')+'>Siguiente</button><small>La selección general y los filtros incluyen todas las páginas.</small></div>':'';
- return people.length?controls+'<p class="sub">'+people.length+' contactos</p><div class="scroll"><table class="directory-compact-table"><thead><tr><th><input type="checkbox" id="directory-select-all" aria-label="Seleccionar todos los contactos filtrados" title="Seleccionar todos los filtrados"'+(people.every(r=>selectedDirectoryContacts.has(r.directoryContactId))?' checked':'')+'></th><th>Contacto</th><th>Cuenta</th><th>Email</th><th>Estado</th><th>Último contacto</th><th>Próximo contacto</th><th></th></tr></thead><tbody>'+people.slice(contactPage*size,(contactPage+1)*size).map(r=>'<tr><td><input type="checkbox" data-contact-select="'+esc(r.directoryContactId)+'" aria-label="'+esc('Seleccionar '+r.name)+'"'+(selectedDirectoryContacts.has(r.directoryContactId)?' checked':'')+'></td><td>'+button('directory-edit',esc(r.name),'data-id="'+esc(r.directoryContactId)+'"','contact-name-link')+(r.projects.length?'<small class="contact-age">'+esc(r.projects.join(' · '))+'</small>':'')+(directoryFilters.project==='froam'&&froamDirectoryField(r,'froamTeam')?'<small class="contact-age">'+esc([froamDirectoryField(r,'froamTeam'),froamDirectoryField(r,'froamTeamCountry'),froamDirectoryField(r,'froamSport')].filter(Boolean).join(' · '))+'</small>':'')+'</td><td>'+esc(r.account.name)+'</td><td>'+esc(r.email||'—')+'</td><td>'+prospectStatusBadge(directoryProspectStatus(r))+'</td><td>'+esc(r.profile.lastInteraction||'Sin registro')+(r.profile.lastInteraction?'<small class="contact-age">'+esc(daysWithoutContact(r))+'</small>':'')+'</td><td>'+esc(r.profile.nextContact||'—')+'</td><td>'+button('contact-interaction','Registrar contacto','data-id="'+esc(r.directoryContactId)+'"')+'</td></tr>').join('')+'</tbody></table></div>':blank('No hay contactos en esta selección.');}
+ return people.length?controls+'<p class="sub">'+people.length+' contactos</p><div class="scroll"><table class="directory-compact-table"><thead><tr><th><input type="checkbox" id="directory-select-all" aria-label="Seleccionar todos los contactos filtrados" title="Seleccionar todos los filtrados"'+(people.every(r=>selectedDirectoryContacts.has(r.directoryContactId))?' checked':'')+'></th><th>Contacto</th><th>Cuenta</th><th>Email</th><th>Estado</th><th>Último contacto</th><th>Próximo contacto</th><th></th></tr></thead><tbody>'+people.slice(contactPage*size,(contactPage+1)*size).map(r=>'<tr><td><input type="checkbox" data-contact-select="'+esc(r.directoryContactId)+'" aria-label="'+esc('Seleccionar '+r.name)+'"'+(selectedDirectoryContacts.has(r.directoryContactId)?' checked':'')+'></td><td>'+button('directory-edit',esc(r.name),'data-id="'+esc(r.directoryContactId)+'"','contact-name-link')+(r.projects.length?'<small class="contact-age">'+esc(r.projects.join(' · '))+'</small>':'')+(directoryFilters.project==='froam'&&froamDirectoryField(r,'froamTeam')?'<small class="contact-age">'+esc([froamDirectoryField(r,'froamTeam'),froamDirectoryField(r,'froamTeamCountry'),froamDirectoryField(r,'froamSport')].filter(Boolean).join(' · '))+'</small>':'')+'</td><td>'+esc(r.account.name)+'</td><td>'+esc(r.email||'—')+'</td><td>'+prospectStatusBadge(directoryProspectStatus(r))+contactBusiness(r)+'</td><td>'+esc(r.profile.lastInteraction||'Sin registro')+(r.profile.lastInteraction?'<small class="contact-age">'+esc(daysWithoutContact(r))+'</small>':'')+'</td><td>'+esc(r.profile.nextContact||'—')+'</td><td>'+button('contact-interaction','Registrar contacto','data-id="'+esc(r.directoryContactId)+'"')+'</td></tr>').join('')+'</tbody></table></div>':blank('No hay contactos en esta selección.');}
 
-function showDirectoryContact(id){if(!directoryReady)return;const row=directoryState.contacts.find(c=>c.id===id),account=directoryState.accounts.find(a=>a.id===row?.account_id);directoryEditing=row||null;const data=row?.data||{},effective=directoryRelationships().find(r=>r.directoryContactId===id)?.profile||relationshipProfile(account?.data||{});const assigned=data.assignedProjectId||(!row&&directoryFilters.project==='froam'&&contactProjectOptions().some(([key])=>key==='froam')?'froam':'');const froamLink=Boolean(row&&directoryState.links.some(l=>l.active&&l.contactId===row.id&&l.project==='FROAM'));let dialog=$('directory-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='directory-dialog';document.body.append(dialog);}const physical=[['firstName','Nombre'],['lastName','Apellidos'],['role','Cargo'],['department','Departamento'],['email','Email','email'],['phone','Teléfono','tel']];dialog.innerHTML='<h2>'+(row?'Contacto independiente':'Nuevo contacto')+'</h2><form id="directory-form" data-froam-link="'+froamLink+'"><div class="fields"><label><span data-froam-label="account">Cuenta</span><select name="account" id="directory-account">'+opts(directoryState.accounts.map(a=>[a.id,a.data.name]),account?.id||'','Crear cuenta nueva')+'</select></label><div class="wide" id="directory-new-account"'+(account?' hidden':'')+'><div class="fields"><label>Nombre de la cuenta<input name="accountName"'+(!account?' required':'')+'></label><label><span data-froam-label="accountCountry">País</span><input name="accountCountry"'+(!account?' required':'')+'></label><label data-froam-commercial>Tipo de organismo<select name="accountEntity">'+opts(entityTypes,'','Seleccionar')+'</select></label><label data-froam-commercial>Provincia<input name="accountProvince"></label><label data-froam-commercial>Comunidad Autónoma<input name="accountCommunity"></label></div></div>'+'<label>Proyecto asignado (opcional)<select name="assignedProjectId">'+opts(contactProjectOptions(data.assignedProjectId),assigned,'Sin proyecto')+'</select></label>'+froamContactFields(data)+physical.map(([k,label,type])=>'<label'+(['role','department'].includes(k)?' data-froam-commercial':'')+'><span data-froam-label="'+k+'">'+label+'</span><input name="'+k+'" type="'+(type||'text')+'" value="'+esc(k==='firstName'?(Object.hasOwn(data,'firstName')?data.firstName:data.name||''):data[k]||'')+'"></label>').join('')+'</div><label>Estado del contacto<select name="prospectStatus">'+opts(prospectStatuses,contactProspectStatus(data))+'</select></label><label>Estado de email<select name="emailCampaignStatus">'+opts(emailCampaignStatuses,data.emailCampaignStatus||'Pendiente de revisar')+'</select></label><details id="directory-contact-rel" open><summary>Relación comercial general</summary>'+relationshipFields(effective)+'</details><p class="sub">Puedes cambiar la asignación más adelante. Tus vínculos con otras fichas no cambian.</p><p class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Guardar contacto</button>'+button('directory-close','Cerrar')+(row?button('directory-new-opportunity','Crear oportunidad','data-id="'+esc(row.id)+'" data-froam-commercial')+button('directory-history','Ver historial','data-id="'+row.id+'"')+button('directory-contact-trash','Enviar a la papelera','data-id="'+esc(row.id)+'"','danger'):'')+'</div><div class="directory-history"></div></form>'+(row?'<details><summary>Fichas de origen y oportunidades</summary>'+directoryState.links.filter(l=>l.contactId===row.id&&l.recordId&&['client','opportunity'].includes(get(l.recordId)?.data.kind)).map(l=>'<div class="record">'+button('directory-open-source',esc(get(l.recordId).data.name),'data-id="'+esc(l.recordId)+'"')+tag(get(l.recordId).data.kind==='client'?'Cuenta':get(l.recordId).data.stage||'Prospección')+'</div>').join('')+'</details>':'');if(row){dialog.querySelector('[name=account]').disabled=true;dialog.insertAdjacentHTML('beforeend',(data.lastCampaignExportAt?'<p class="sub">Última exportación a campaña: <strong>'+esc(csvExportDate(data.lastCampaignExportAt))+'</strong></p>':'')+contactInteractionHistory(data));}syncFroamContactForm(dialog.querySelector('#directory-form'),true);initContactSearch();dialog.showModal();}
-document.addEventListener('submit',async e=>{if(e.target.id!=='directory-form')return;e.preventDefault();const f=e.target,save=f.querySelector('[type=submit]');save.disabled=true;try{const account=directoryState.accounts.find(a=>a.id===f.elements.account.value),original=directoryEditing?.data||{},data={...original};for(const k of ['firstName','lastName','role','department','email','phone'])data[k]=f.elements[k].value.trim();data.name=[data.firstName,data.lastName].filter(Boolean).join(' ');const assigned=f.elements.assignedProjectId.value;if(assigned&&!contactProjectOptions(original.assignedProjectId).some(([id])=>id===assigned))throw Error('Selecciona un proyecto disponible.');if(assigned)data.assignedProjectId=assigned;else delete data.assignedProjectId;if(f.dataset.froam==='true'){for(const [k,,type,len] of froamFields){const value=f.elements[k].value.trim();if(value.length>len)throw Error('El dato supera la longitud admitida.');if(type==='url'&&value&&!froamContactURL(value))throw Error('El formulario debe usar una dirección HTTPS válida.');if(value)data[k]=value;else delete data[k];}}data.emailCampaignStatus=f.elements.emailCampaignStatus.value;const duplicate=directoryEditing&&normalizeContactEmail(data.email)===normalizeContactEmail(directoryEditing.data.email)?[]:contactEmailMatches(data.email,directoryEditing?.id);if(duplicate.length){showContactSuggestions(f,duplicate,true);throw Error('Ese email ya existe. Abre el contacto existente; no se ha creado otro.');}const initial=JSON.parse(f.querySelector('.relationship-fields').dataset.originalProfile),profile=relationshipRead(f);if(relationshipProfileChanged(initial,profile))Object.assign(data,profile,{profileUpdatedAt:new Date().toISOString()});applyProspectStatus(data,f.elements.prospectStatus.value,original);await crmConnection.request('rpc/crm_directory_save',{method:'POST',body:JSON.stringify({p_account_id:account?.id||null,p_contact_id:directoryEditing?.id||null,p_account_version:account?.version??-1,p_contact_version:directoryEditing?.version??-1,p_account:account?null:{name:f.elements.accountName.value.trim(),country:f.elements.accountCountry.value.trim(),entityType:f.elements.accountEntity.value||(f.dataset.froam==='true'?'Asociación':''),province:f.elements.accountProvince.value.trim(),autonomousCommunity:f.elements.accountCommunity.value.trim()},p_contact:data})});$('directory-dialog').close();directoryEditing=null;await load();toast('Contacto guardado'+(assigned?' · '+contactProjectName(assigned):''));}catch(error){f.querySelector('.error').textContent=error.message;save.disabled=false;}});
+function showDirectoryContact(id){if(!directoryReady)return;const row=directoryState.contacts.find(c=>c.id===id),account=directoryState.accounts.find(a=>a.id===row?.account_id);directoryEditing=row||null;const data=row?.data||{},effective=directoryRelationships().find(r=>r.directoryContactId===id)?.profile||relationshipProfile(account?.data||{});const assigned=data.assignedProjectId||(!row&&directoryFilters.project==='froam'&&contactProjectOptions().some(([key])=>key==='froam')?'froam':'');const froamLink=Boolean(row&&directoryState.links.some(l=>l.active&&l.contactId===row.id&&l.project==='FROAM'));let dialog=$('directory-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='directory-dialog';document.body.append(dialog);}const physical=[['firstName','Nombre'],['lastName','Apellidos'],['role','Cargo'],['department','Departamento'],['email','Email','email'],['phone','Teléfono','tel'],['mobile','Móvil','tel']];dialog.innerHTML='<h2>'+(row?'Contacto independiente':'Nuevo contacto')+'</h2><form id="directory-form" data-froam-link="'+froamLink+'"><div class="fields"><label><span data-froam-label="account">Cuenta</span><select name="account" id="directory-account">'+opts(directoryState.accounts.map(a=>[a.id,a.data.name]),account?.id||'','Crear cuenta nueva')+'</select></label><div class="wide" id="directory-new-account"'+(account?' hidden':'')+'><div class="fields"><label>Nombre de la cuenta<input name="accountName"'+(!account?' required':'')+'></label><label><span data-froam-label="accountCountry">País</span><input name="accountCountry"'+(!account?' required':'')+'></label><label data-froam-commercial>Tipo de organismo<select name="accountEntity">'+opts(entityTypes,'','Seleccionar')+'</select></label><label data-froam-commercial>Provincia<input name="accountProvince"></label><label data-froam-commercial>Comunidad Autónoma<input name="accountCommunity"></label></div></div>'+'<label>Proyecto asignado (opcional)<select name="assignedProjectId">'+opts(contactProjectOptions(data.assignedProjectId),assigned,'Sin proyecto')+'</select></label>'+froamContactFields(data)+physical.map(([k,label,type])=>'<label'+(['role','department'].includes(k)?' data-froam-commercial':'')+'><span data-froam-label="'+k+'">'+label+'</span><input name="'+k+'" type="'+(type||'text')+'" value="'+esc(k==='firstName'?(Object.hasOwn(data,'firstName')?data.firstName:data.name||''):data[k]||'')+'"></label>').join('')+'</div><label>Estado del contacto<select name="prospectStatus">'+opts(prospectStatuses,contactProspectStatus(data))+'</select></label><label>Estado de email<select name="emailCampaignStatus">'+opts(emailCampaignStatuses,data.emailCampaignStatus||'Pendiente de revisar')+'</select></label><details id="directory-contact-rel" open><summary>Relación comercial general</summary>'+relationshipFields(effective)+'</details><p class="sub">Puedes cambiar la asignación más adelante. Tus vínculos con otras fichas no cambian.</p><p class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Guardar contacto</button>'+button('directory-close','Cerrar')+(row?button('directory-new-opportunity','Crear oportunidad','data-id="'+esc(row.id)+'" data-froam-commercial')+button('directory-history','Ver historial','data-id="'+row.id+'"')+button('directory-contact-trash','Enviar a la papelera','data-id="'+esc(row.id)+'"','danger'):'')+'</div><div class="directory-history"></div></form>'+(row?'<details><summary>Cuentas vinculadas</summary>'+linkedRecords(row.id).filter(d=>d.kind==='client').map(d=>'<div class="record">'+button('directory-open-source',esc(d.name),'data-id="'+esc(d.id)+'"')+' '+esc(d.project)+'</div>').join('')+'</details>':'');if(row){dialog.querySelector('[name=account]').disabled=true;dialog.insertAdjacentHTML('beforeend',(data.lastCampaignExportAt?'<p class="sub">Última exportación a campaña: <strong>'+esc(csvExportDate(data.lastCampaignExportAt))+'</strong></p>':'')+contactJourney(row));}syncFroamContactForm(dialog.querySelector('#directory-form'),true);initContactSearch();dialog.showModal();}
+document.addEventListener('submit',async e=>{if(e.target.id!=='directory-form')return;e.preventDefault();const f=e.target,save=f.querySelector('[type=submit]');save.disabled=true;try{const account=directoryState.accounts.find(a=>a.id===f.elements.account.value),original=directoryEditing?.data||{},data={...original};for(const k of ['firstName','lastName','role','department','email','phone','mobile'])data[k]=f.elements[k].value.trim();data.name=[data.firstName,data.lastName].filter(Boolean).join(' ');const assigned=f.elements.assignedProjectId.value;if(assigned&&!contactProjectOptions(original.assignedProjectId).some(([id])=>id===assigned))throw Error('Selecciona un proyecto disponible.');if(assigned)data.assignedProjectId=assigned;else delete data.assignedProjectId;if(f.dataset.froam==='true'){for(const [k,,type,len] of froamFields){const value=f.elements[k].value.trim();if(value.length>len)throw Error('El dato supera la longitud admitida.');if(type==='url'&&value&&!froamContactURL(value))throw Error('El formulario debe usar una dirección HTTPS válida.');if(value)data[k]=value;else delete data[k];}}data.emailCampaignStatus=f.elements.emailCampaignStatus.value;const duplicate=directoryEditing&&normalizeContactEmail(data.email)===normalizeContactEmail(directoryEditing.data.email)?[]:contactEmailMatches(data.email,directoryEditing?.id);if(duplicate.length){showContactSuggestions(f,duplicate,true);throw Error('Ese email ya existe. Abre el contacto existente; no se ha creado otro.');}const initial=JSON.parse(f.querySelector('.relationship-fields').dataset.originalProfile),profile=relationshipRead(f);if(relationshipProfileChanged(initial,profile))Object.assign(data,profile,{profileUpdatedAt:new Date().toISOString()});applyProspectStatus(data,f.elements.prospectStatus.value,original);await crmConnection.request('rpc/crm_directory_save',{method:'POST',body:JSON.stringify({p_account_id:account?.id||null,p_contact_id:directoryEditing?.id||null,p_account_version:account?.version??-1,p_contact_version:directoryEditing?.version??-1,p_account:account?null:{name:f.elements.accountName.value.trim(),country:f.elements.accountCountry.value.trim(),entityType:f.elements.accountEntity.value||(f.dataset.froam==='true'?'Asociación':''),province:f.elements.accountProvince.value.trim(),autonomousCommunity:f.elements.accountCommunity.value.trim()},p_contact:data})});$('directory-dialog').close();directoryEditing=null;await load();toast('Contacto guardado'+(assigned?' · '+contactProjectName(assigned):''));}catch(error){f.querySelector('.error').textContent=error.message;save.disabled=false;}});
 
 function directoryRefreshResults(){if($('directory-results'))$('directory-results').innerHTML=directoryResults(directoryBaseSelection());updateDirectoryExportCount();}
 
@@ -2349,7 +2648,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='directory-account
 
 function directoryChooseProjectAccount(f){if(!f?.elements.accountId||!editor?.data.directoryAccountId||f.elements.accountId.value)return;const candidates=directoryState.links.filter(l=>l.active&&!l.contactId&&l.accountId===editor.data.directoryAccountId&&l.recordId).map(l=>get(l.recordId)?.data).filter(d=>d?.kind==='client'&&d.project===f.elements.project.value&&(f.elements.opportunityPurpose.value!=='collaboration'||isPartnerAccount(d)));if(candidates.length===1){f.elements.accountId.value=candidates[0].id;f.elements.accountId.dispatchEvent(new Event('change',{bubbles:true}));}}
 
-function directoryReadContactEdit(el){const shown=JSON.parse(el.dataset.originalContact||'{}'),source=shown.directorySourceSnapshot||shown,result={...source},referenced=Boolean(shown.directoryContactId);delete result.directorySourceSnapshot;let changed=false,nameChanged=false;for(const [key,control] of [['firstName','name'],['lastName','lastName'],['role','role'],['email','email'],['phone','phone'],['department','department']]){const value=el.querySelector('[data-contact="'+control+'"]')?.value.trim()||'',initial=key==='firstName'?(Object.hasOwn(shown,'firstName')?shown.firstName:shown.name):shown[key];if(!referenced||value!==String(initial||'')){result[key]=value;if(value!==String(initial||'')){changed=true;if(['firstName','lastName'].includes(key))nameChanged=true;}}}if(!referenced||nameChanged)result.name=[result.firstName,result.lastName].filter(Boolean).join(' ');const profile=relationshipRead(el,'data-contact-profile'),initialProfile=JSON.parse(el.dataset.originalProfile||JSON.stringify(shown));if(relationshipProfileChanged(initialProfile,profile)){Object.assign(result,profile,{profileUpdatedAt:new Date().toISOString()});changed=true;}if(referenced){result.directoryContactId=shown.directoryContactId;result.directoryContactVersion=shown.directoryContactVersion;result.directoryHasEdits=changed;}result.isPrimary=el.querySelector('[data-primary-contact]')?.checked===true;return result;}
+
 
 function showGlobalFinder(){let dialog=$('global-finder');if(!dialog){dialog=document.createElement('dialog');dialog.id='global-finder';document.body.append(dialog);}dialog.innerHTML='<div class="dialog-head"><h2>Buscar en el CRM</h2>'+button('global-close','Cerrar')+'</div><label>Cuenta, contacto u oportunidad<input id="global-query" type="search" placeholder="Escribe al menos dos letras"></label><div id="global-results"></div>';dialog.showModal();$('global-query').focus();}
 document.addEventListener('input',e=>{if(e.target.id!=='global-query')return;const q=relationshipNormalize(e.target.value);if(q.length<2){$('global-results').textContent='Escribe al menos dos letras';return;}const matches=[];for(const r of rows){const d=r.data;if(!['client','opportunity','license'].includes(d.kind))continue;if(relationshipNormalize([d.name,d.project,...readContacts(d).map(c=>[c.name,c.email,c.phone].join(' '))].join(' ')).includes(q))matches.push(button('global-open',esc(d.name)+' <small>'+esc(d.project||'')+'</small>','data-id="'+esc(d.id)+'"'));}if(directoryReady)for(const r of directoryRelationships()){if(relationshipNormalize([r.name,r.email,r.phone,r.kind==='contact'?r.account.name:''].join(' ')).includes(q))matches.push(button(r.kind==='contact'?'global-contact':'global-account',esc(r.name)+' <small>'+esc(r.kind==='contact'?'Contacto':'Cuenta independiente')+'</small>','data-id="'+esc(r.directoryContactId||r.directoryAccountId)+'"'));}$('global-results').innerHTML=matches.slice(0,40).join('')||'<p>Sin resultados</p>';});
@@ -2384,8 +2683,7 @@ function validateContactEmails(d){
  if(!['client','opportunity'].includes(d.kind)||!directoryReady)return;
  const seen=new Set();for(const c of d.contacts||[]){const email=normalizeContactEmail(c.email);if(!email)continue;
  const stored=directoryState.contacts.find(r=>r.id===c.directoryContactId),unchanged=stored&&normalizeContactEmail(stored.data.email)===email;
- if(unchanged)continue;
- if(seen.has(email))throw Error('Hay dos contactos con el mismo email en esta ficha. Reutiliza uno solo.');seen.add(email);
+ if(seen.has(email))throw Error('Hay dos contactos con el mismo email en esta ficha. Reutiliza uno solo.');seen.add(email);if(unchanged)continue;
  const matches=contactEmailMatches(email,c.directoryContactId);if(matches.length)throw Error('Ese email ya existe. Pulsa «Usar en esta ficha» en la sugerencia del contacto.');}
 }
 function contactSearchText(v){return relationshipNormalize(v).replace(/\s+/g,' ').trim();}
@@ -2417,14 +2715,16 @@ function smartResults(input){
 function closeSmartSearch(){for(const box of document.querySelectorAll('.smart-combo')){box.querySelector('.smart-results').hidden=true;box.querySelector('.smart-query').setAttribute('aria-expanded','false');box.querySelector('.smart-query').removeAttribute('aria-activedescendant');}}
 function showContactSuggestions(container,matches,duplicate=false){
  let panel=container.querySelector(':scope > .contact-suggestions');if(!panel){panel=document.createElement('div');panel.className='contact-suggestions wide';panel.setAttribute('aria-live','polite');const fields=container.querySelector(':scope > .fields');if(fields)fields.after(panel);else container.append(panel);}
- panel.innerHTML=matches.length?'<strong>'+esc(duplicate?'Este email ya existe':'Contactos existentes')+'</strong>'+matches.slice(0,8).map(c=>{const a=directoryState.accounts.find(a=>a.id===c.account_id);return '<div class="contact-suggestion"><span>'+esc(c.data.name||c.data.email)+'<small>'+esc((a?.data.name||'Cuenta')+' · '+(c.data.email||'Sin email'))+'</small></span><button type="button" data-contact-open="'+esc(c.id)+'">Abrir existente</button>'+(container.classList.contains('contact-edit-row')?'<button type="button" data-contact-use="'+esc(c.id)+'">Usar en esta ficha</button>':'')+'</div>';}).join(''):'';panel.hidden=!matches.length;
+ panel.innerHTML=matches.length?'<strong>'+esc(duplicate?'Este email ya existe':'Contactos existentes')+'</strong>'+matches.slice(0,8).map(c=>{const a=directoryState.accounts.find(a=>a.id===c.account_id);return '<div class="contact-suggestion"><span>'+esc(c.data.name||c.data.email)+'<small>'+esc((a?.data.name||'Cuenta')+' · '+(c.data.email||'Sin email'))+'</small></span><button type="button" data-contact-open="'+esc(c.id)+'">Abrir existente</button>'+(container.classList.contains('contact-edit-row')&&(!contactAccountContext()||contactAccountContext()===c.account_id)?'<button type="button" data-contact-use="'+esc(c.id)+'">Usar en esta ficha</button>':'')+'</div>';}).join(''):'';panel.hidden=!matches.length;
 }
 function suggestContacts(input){
  if(!directoryReady)return;const row=input.closest('.contact-edit-row'),f=input.closest('#directory-form');if(!row&&!f)return;
  const container=row||f,original=row?JSON.parse(row.dataset.originalContact||'{}'):directoryEditing||{},except=row?original.directoryContactId:original.id;
  const first=row?row.querySelector('[data-contact="name"]').value:f.elements.firstName.value,last=row?row.querySelector('[data-contact="lastName"]').value:f.elements.lastName.value,email=row?row.querySelector('[data-contact="email"]').value:f.elements.email.value;
  const duplicate=contactEmailMatches(email,except),q=contactSearchText((input.name==='email'||input.dataset.contact==='email')?email:first+' '+last);
- const matches=duplicate.length?duplicate:q.length>=2?directoryState.contacts.filter(c=>c.id!==except&&q.split(' ').every(t=>contactSearchText((c.data.name||'')+' '+(c.data.email||'')+' '+(directoryState.accounts.find(a=>a.id===c.account_id)?.data.name||'')).includes(t))):[];
+ const scope=row&&contactAccountContext();
+ const candidates=scope?availablePeople(scope):directoryState.contacts;
+ const matches=duplicate.length?duplicate:q.length>=2?candidates.filter(c=>c.id!==except&&q.split(' ').every(t=>contactSearchText((c.data.name||'')+' '+(c.data.email||'')+' '+(directoryState.accounts.find(a=>a.id===c.account_id)?.data.name||'')).includes(t))):[];
  showContactSuggestions(container,matches,Boolean(duplicate.length));
 }
 document.addEventListener('focusin',e=>{if(e.target.matches('.smart-query'))smartResults(e.target);});
@@ -2457,11 +2757,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('invalid',e=>{if(e.target.classList?.contains('smart-select-native'))e.target.previousElementSibling?.querySelector('.smart-query')?.focus();},true);
 const contactSearchObserver=new MutationObserver(()=>initContactSearch());contactSearchObserver.observe(document.body,{childList:true,subtree:true});initContactSearch();
 
-function contactAccountContext(){
- const f=$('editor'),linked=get(f?.elements.accountId?.value||f?.elements.clientId?.value)?.data;
- const sourceId=linked?.id||editor?.data.id;
- return linked?.directoryAccountId||directoryState.links.find(l=>l.recordId===sourceId&&!l.contactId)?.accountId||editor?.data.directoryAccountId;
-}
 function suggestAccountName(input){
  if(!directoryReady)return;const form=input.form,isSource=form?.id==='editor',isDirectory=form?.id==='directory-account-form';if(!isDirectory&&(!isSource||editor?.row||!['client','opportunity'].includes(editor?.data.kind)))return;
  let panel=input.closest('label').querySelector('.account-name-suggestions');if(!panel){panel=document.createElement('div');panel.className='account-name-suggestions';input.after(panel);}
@@ -2473,7 +2768,7 @@ document.addEventListener('input',e=>{if(e.target.matches('#editor input[name="n
 document.addEventListener('click',e=>{const button=e.target.closest('[data-account-name-choice]');if(!button)return;const a=directoryState.accounts.find(a=>a.id===button.dataset.accountNameChoice);if(!a)return;if(button.closest('#directory-account-form')){showDirectoryAccount(a.id);return;}const f=$('editor');if(!f)return;
  const source=directoryState.links.map(l=>get(l.recordId)?.data).find(d=>d?.kind==='client'&&d.project===f.elements.project.value&&directoryState.links.some(l=>l.recordId===d.id&&!l.contactId&&l.accountId===a.id));
  if(editor.data.kind==='client'&&source){showEditor(get(source.id));return;}
- editor.data.directoryAccountId=a.id;f.elements.name.value=a.data.name;for(const key of ['country','entityType','province','autonomousCommunity','marketSector'])if(f.elements[key]&&a.data[key])f.elements[key].value=a.data[key];if(f.elements.organisation)f.elements.organisation.value=a.data.name;if(f.elements.municipalityNotApplicable)f.elements.municipalityNotApplicable.checked=a.data.entityType!=='Ayuntamiento';if(editor.data.kind==='opportunity')directoryChooseProjectAccount(f);syncMunicipalityVisibility();button.closest('.account-name-suggestions').hidden=true;toast('Cuenta existente seleccionada. Puedes elegir su contacto.');});
+ editor.data={...editor.data,directoryAccountId:a.id};f.elements.name.value=a.data.name;for(const key of ['country','entityType','province','autonomousCommunity','marketSector'])if(f.elements[key]&&a.data[key])f.elements[key].value=a.data[key];if(f.elements.organisation)f.elements.organisation.value=a.data.name;if(f.elements.municipalityNotApplicable)f.elements.municipalityNotApplicable.checked=a.data.entityType!=='Ayuntamiento';if(editor.data.kind==='opportunity')directoryChooseProjectAccount(f);syncMunicipalityVisibility();button.closest('.account-name-suggestions').hidden=true;toast('Cuenta existente seleccionada. Puedes elegir su contacto.');});
 
 function directoryExportRows(){const seen=new Set(),result=[];for(const r of directorySelection()){if(!selectedDirectoryContacts.has(r.directoryContactId)||outreachBlocked(r)||directoryCampaignStatus(r)!=='Apto para campaña')continue;const email=normalizeContactEmail(r.email);if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||seen.has(email))continue;seen.add(email);const d=directoryState.contacts.find(c=>c.id===r.directoryContactId).data;result.push([d.firstName||(!d.lastName?d.name:'' )||'',d.lastName||'',email,r.account.name,d.role||'',r.department||'',r.account.country,r.account.province,r.account.autonomousCommunity,directoryAccountSector(r),r.profile.lastInteraction,r.profile.nextContact,r.source]);}return result;}
 function directoryExportCSV(){const cell=v=>'"'+String(v??'').replace(/^(\s*)([=+@\t\r-])/,'$1\'$2').replace(/"/g,'""')+'"';return [['Nombre','Apellidos','Email','Cuenta','Cargo','Departamento','País','Provincia','Comunidad Autónoma','Sector','Última interacción','Próximo contacto','Fuente'],...directoryExportRows()].map(row=>row.map(cell).join(';')).join('\r\n');}
@@ -2561,7 +2856,7 @@ function showContactInteraction(id){
  const c=directoryState.contacts.find(c=>c.id===id),a=directoryState.accounts.find(a=>a.id===c?.account_id);if(!c||!a)return;contactInteraction={contact:c,account:a,saving:false};
  let dialog=$('contact-interaction-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='contact-interaction-dialog';document.body.append(dialog);}
  const previous=contactProspectStatus(c.data),status=['Sin contactar','Por clasificar'].includes(previous)?'Contactado · sin respuesta':previous,initials=(c.data.name||c.data.email||'C').split(' ').filter(Boolean).slice(0,2).map(p=>p[0]).join('').toUpperCase();
- dialog.innerHTML='<header class="interaction-dialog-head"><div><span class="interaction-eyebrow">Seguimiento</span><h2>Registrar contacto</h2></div>'+button('interaction-close','×','aria-label="Cerrar registro"','interaction-close')+'</header><div class="interaction-person"><span class="interaction-avatar">'+esc(initials)+'</span><div><strong>'+esc(c.data.name||c.data.email)+'</strong><span>'+esc(a.data.name)+'</span><small>'+esc(c.data.email||'Sin email')+'</small></div></div><form id="contact-interaction-form"><fieldset class="interaction-type-options"><legend>Qué has hecho</legend>'+[['Email enviado','✉'],['Llamada realizada','☎'],['Reunión','◷'],['Respuesta recibida','✓']].map(([type,icon],i)=>'<label><input type="radio" name="type" value="'+esc(type)+'"'+(!i?' checked':'')+'><span><b aria-hidden="true">'+icon+'</b>'+esc(type)+'</span></label>').join('')+'</fieldset><div class="interaction-fields"><label>Fecha de la gestión<input type="date" name="date" required max="'+today()+'" value="'+today()+'"></label><label>Resultado<select name="prospectStatus">'+opts(prospectStatuses.filter(v=>!['Sin contactar','Por clasificar'].includes(v)),status)+'</select></label></div><label class="interaction-note">Nota · opcional<textarea name="note" rows="3" placeholder="Qué has enviado, hablado o acordado…"></textarea></label><section class="interaction-next"><h3>Próximo contacto</h3><div class="interaction-next-controls"><label>Fecha<input type="date" name="next" value="'+esc(c.data.nextContact||'')+'"></label><div class="chips">'+[['3','En 3 días'],['7','En 1 semana'],['month','En 1 mes'],['none','Sin fecha']].map(([key,label])=>button('interaction-next-date',label,'data-key="'+key+'"')).join('')+'</div></div></section><p class="error" role="alert"></p><footer class="interaction-footer">'+button('interaction-close','Cancelar')+'<button class="primary" type="submit">Guardar seguimiento</button></footer></form>';
+ dialog.innerHTML='<header class="interaction-dialog-head"><div><span class="interaction-eyebrow">Seguimiento</span><h2>Registrar contacto</h2></div>'+button('interaction-close','×','aria-label="Cerrar registro"','interaction-close')+'</header><div class="interaction-person"><span class="interaction-avatar">'+esc(initials)+'</span><div><strong>'+esc(c.data.name||c.data.email)+'</strong><span>'+esc(a.data.name)+'</span><small>'+esc(c.data.email||'Sin email')+'</small></div></div><form id="contact-interaction-form"><fieldset class="interaction-type-options"><legend>Qué has hecho</legend>'+[['Email enviado','✉'],['Llamada realizada','☎'],['Reunión','◷'],['Respuesta recibida','✓']].map(([type,icon],i)=>'<label><input type="radio" name="type" value="'+esc(type)+'"'+(!i?' checked':'')+'><span><b aria-hidden="true">'+icon+'</b>'+esc(type)+'</span></label>').join('')+'</fieldset><div class="interaction-fields"><label>Fecha de la gestión<input type="date" name="date" required max="'+today()+'" value="'+today()+'"></label><label>Resultado<select name="prospectStatus">'+opts(prospectStatuses.filter(v=>!['Sin contactar','Por clasificar'].includes(v)),status)+'</select></label></div><label>Proyecto de esta interacción<select name="interactionProject">'+opts(contactProjectOptions(),directoryFilters.project||'','Sin proyecto indicado')+'</select></label><label class="interaction-note">Nota · opcional<textarea name="note" rows="3" placeholder="Qué has enviado, hablado o acordado…"></textarea></label><section class="interaction-next"><h3>Próximo contacto</h3><div class="interaction-next-controls"><label>Fecha<input type="date" name="next" value="'+esc(c.data.nextContact||'')+'"></label><div class="chips">'+[['3','En 3 días'],['7','En 1 semana'],['month','En 1 mes'],['none','Sin fecha']].map(([key,label])=>button('interaction-next-date',label,'data-key="'+key+'"')).join('')+'</div></div></section><p class="error" role="alert"></p><footer class="interaction-footer">'+button('interaction-close','Cancelar')+'<button class="primary" type="submit">Guardar seguimiento</button></footer></form>';
  syncInteractionStatus();dialog.showModal();
 }
 function syncInteractionStatus(){const f=$('contact-interaction-form');if(!f)return;const blocked=f.elements.prospectStatus.value==='No contactar';f.querySelector('.interaction-next').hidden=blocked;if(blocked)f.elements.next.value='';}
@@ -2571,13 +2866,13 @@ document.addEventListener('submit',async e=>{
  const date=f.elements.date.value;if(!date||date>today()){f.querySelector('.error').textContent='Indica una fecha válida que no sea futura.';return;}
  const c=state.contact,a=state.account,status=f.elements.prospectStatus.value;if(!prospectStatuses.includes(status)){f.querySelector('.error').textContent='Selecciona un resultado.';return;}
  state.saving=true;f.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=true);f.querySelector('.error').textContent='';
- const data={...c.data,contactInteractions:[...(Array.isArray(c.data.contactInteractions)?c.data.contactInteractions:[]),{id:crypto.randomUUID(),date,type:f.elements.type.value,status,note:f.elements.note.value.trim(),recordedAt:new Date().toISOString()}],lastInteraction:date>(c.data.lastInteraction||'')?date:c.data.lastInteraction,nextContact:status==='No contactar'?'':f.elements.next.value,profileUpdatedAt:new Date().toISOString()};applyProspectStatus(data,status,c.data);
+ const data={...c.data,contactInteractions:[...(Array.isArray(c.data.contactInteractions)?c.data.contactInteractions:[]),{id:crypto.randomUUID(),projectId:f.elements.interactionProject.value,date,type:f.elements.type.value,status,note:f.elements.note.value.trim(),recordedAt:new Date().toISOString()}],lastInteraction:date>(c.data.lastInteraction||'')?date:c.data.lastInteraction,nextContact:status==='No contactar'?'':f.elements.next.value,profileUpdatedAt:new Date().toISOString()};applyProspectStatus(data,status,c.data);
  try{await crmConnection.request('rpc/crm_directory_save',{method:'POST',body:JSON.stringify({p_account_id:a.id,p_account_version:a.version,p_account:null,p_contact_id:c.id,p_contact_version:c.version,p_contact:data})});$('contact-interaction-dialog').close();contactInteraction=null;await load();toast('Seguimiento guardado');}
  catch(error){f.querySelector('.error').textContent=error.message;f.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=false);}
  finally{state.saving=false;}
 });
 
-function contactInteractionHistory(data){const activities=Array.isArray(data.contactInteractions)?data.contactInteractions:[];return '<details class="contact-interaction-history"><summary>Interacciones ('+activities.length+')</summary>'+activities.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(a=>'<div class="record"><div><strong>'+esc(a.type)+' · '+esc(a.date)+'</strong>'+(a.status?prospectStatusBadge(a.status):'')+'<p>'+esc(a.note||'Sin nota')+'</p></div></div>').join('')+'</details>';}
+
 document.addEventListener('change',e=>{if(e.target.id==='directory-sort'){directorySort=e.target.value;directoryRefreshResults();}});
 
 const contactExportFields=[['firstName','Nombre'],['lastName','Apellidos'],['email','Email'],['account','Cuenta'],['phone','Teléfono'],['role','Cargo'],['department','Departamento'],['country','País'],['province','Provincia'],['community','Comunidad Autónoma'],['sector','Sector'],['last','Última interacción'],['lastCampaignExport','Última exportación a campaña'],['days','Días sin contacto'],['next','Próximo contacto'],['source','Fuente'],['campaign','Estado de email'],['status','Estado del contacto'],['froamTeam','Equipo'],['froamTeamCountry','País del equipo'],['froamSport','Deporte'],['froamDirectForm','Formulario de la peña']];

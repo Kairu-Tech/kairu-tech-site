@@ -1,0 +1,45 @@
+#di-dialog {
+  width: min(1080px, 96vw);
+  max-height: 92vh;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 32px);
+  border: 0;
+  border-radius: 18px;
+}
+#di-dialog .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+#di-dialog label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+#di-dialog :is(select, input, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+#di-dialog button,
+#di-dialog select {
+  min-height: 44px;
+  margin: 3px;
+}
+#di-dialog
+  :is([data-di='class'], [data-di='save'], [data-di='prepare'], [data-di='read'], [data-di='apply']) {
+  background: #125953;
+  color: white;
+}
+#di-dialog[aria-busy] {
+  cursor: progress;
+  pointer-events: none;
+}
+#di-dialog td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 85px;
+}
+#di-dialog .scroll {
+  overflow: auto;
+}

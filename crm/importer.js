@@ -48,10 +48,7 @@
   if(typeof v==='number'&&/^0{2,}$/.test(cell.numFmt||''))return String(v).padStart(cell.numFmt.length,'0');
   return String(v);
  }
- async function readFile(file){
-  if(!state||!file)return;
-  const ticket=++serial;state.error='';
-  try{
+ window.KairuReadSheets=async function(file,legacy=false){
    if(file.size>5*1024*1024)throw Error('El archivo supera 5 MB. Divide el contenido.');
    let sheets=[];
    if(/\.xlsx$/i.test(file.name)){
@@ -70,9 +67,16 @@
    }else if(/\.(csv|tsv)$/i.test(file.name)){
     const bytes=new Uint8Array(await file.arrayBuffer());
     const encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
-    let text;try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes);}catch{throw Error('Guarda el CSV como CSV UTF-8 para conservar acentos y caracteres.');}
+    let text;try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes);}catch{if(legacy&&encoding==='utf-8')text=new TextDecoder('windows-1252').decode(bytes);else throw Error('Guarda el CSV como CSV UTF-8 para conservar acentos y caracteres.');}
     sheets=[{name:'CSV',rows:core.parseDelimited(text,/\.tsv$/i.test(file.name)?'\t':undefined)}];
    }else throw Error('Utiliza Excel .xlsx o CSV. Convierte los archivos .xls antiguos a .xlsx.');
+   return sheets;
+ };
+ async function readFile(file){
+  if(!state||!file)return;
+  const ticket=++serial;state.error='';
+  try{
+   const sheets=await window.KairuReadSheets(file);
    if(ticket!==serial||!state)return;
    if(!sheets.length)throw Error('El libro no tiene hojas.');
    state.fileName=file.name;state.sheets=sheets;state.sheet=0;applySheet();
