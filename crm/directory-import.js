@@ -169,6 +169,7 @@
       d.email = normalizeContactEmail(d.email);
       d.phone = phone(d.phone);
       d.mobile = phone(d.mobile);
+      if (['partner', 'distribuidor', 'colaborador'].includes(norm(d.accountRole))) d.accountRole = 'Partner / distribuidor';
       for (const k of ['priority', 'channelType', 'accountRole'])
         d[k] = core.enums[k].find((v) => norm(v) === norm(d[k])) || d[k];
       if (item.skip) return stop('manual', 'Omitida por ti');
@@ -366,7 +367,8 @@
           contactSource: p.contactSource || base.contactSource,
           notes: p.notes || base.notes,
           project,
-          Estado: base.clientStatus || base.stage || 'Sin clasificar',
+          accountRole: d.kind === 'client' ? roleLabel(d) : base.accountRole,
+          Estado: d.kind === 'client' ? situation(d) : 'Sin clasificar',
           Bloqueo: blocked(p) || blocked(base) || blocked(a.data) ? 'No contactar' : '',
         });
         if (c) used.add(c.id);
