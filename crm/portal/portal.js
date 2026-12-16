@@ -293,6 +293,21 @@
   if($('project-preview'))$('project-preview').innerHTML=panel?dashboard(panel,$('summary-financial').checked,true):'Selecciona un proyecto.';
  }
  let setup=null,plan27=null,partnerCount=0;
+ const accessKey=a=>JSON.stringify([a.project,a.email.toLowerCase().trim()]);
+ const pendingRules=new Map();
+ let activeAccess='',verifiedRule=null;
+ const draftKey='kt-portal-drafts-51';
+ function sessionDrafts(){
+  try{return new Map(JSON.parse(sessionStorage.getItem(draftKey)||'[]'));}catch{return new Map();}
+ }
+ function storeDraft(key,value){
+  try{
+   const drafts=sessionDrafts();
+   if(value)drafts.set(key,value);else drafts.delete(key);
+   sessionStorage.setItem(draftKey,JSON.stringify([...drafts]));
+   return true;
+  }catch{return false;}
+ }
  function installReportTools(){
   const recipients=projectAdmin.access.filter(x=>x.enabled);
   const area=document.createElement('section');area.className='card';
@@ -300,8 +315,12 @@
   area.innerHTML='<h2>Preparar el informe del cliente</h2>'+(!setup?'<p>La automatización requiere la consulta 47. Los permisos actuales se mantienen.</p>':'')+
     (recipients.length?'<label>Acceso activo<select id="rule-person">'+recipients.map((x,i)=>'<option value="'+i+'">'+esc(x.email+' · '+x.project)+'</option>').join('')+'</select></label><div id="rule-config"></div><div id="rule-preview"></div>':'Primero comparte el resumen del proyecto.');
   if(!recipients.length)return;
+  const person=$('rule-person');
+  const previous=recipients.findIndex(x=>accessKey(x)===activeAccess);
+  if(previous>=0)person.value=String(previous);
   function refresh(){
    const a=recipients[Number($('rule-person').value)];
+   const key=activeAccess=accessKey(a);
    const same=x=>x.email?.toLowerCase()===a.email.toLowerCase();
    const rule=setup?.rules?.find(x=>same(x)&&x.project===a.project);
    const config=$('rule-config');
@@ -309,7 +328,9 @@
    const input=k=>'<label><input type="checkbox" value="'+k+'" '+(rule?.fields.includes(k)?'checked':'')+'> '+esc(labels[k])+'</label>';
    config.innerHTML='<h3>Fichas actuales y futuras</h3><p>Revisa las excepciones antes de guardar. Los campos seleccionados se compartirán al guardar y al actualizar el portal como propietario. Incluye nombres, proyectos, tipos y fechas de actualización. Las excepciones individuales tienen prioridad. Comprueba los nombres antes de autorizar.</p><div class="fields">'+keys.map(input).join('')+'</div>'+
     (a.project==='zentynel'?'<label><input id="allow-plan" type="checkbox" '+(rule?.strategy?'checked':'')+'> Mostrar Estrategia 2027, incluido el caso de México</label>':'')+
-    (setup?'<button id="rule-save">Autorizar selección</button> '+(rule?'<button id="rule-stop">Retirar automatización y sus accesos</button>':''):'');
+    (setup?'<button type="button" id="rule-draft">Guardar borrador</button> <button type="button" id="rule-reset">Descartar borrador</button> <button type="button" id="rule-save">Autorizar y compartir</button> '+(rule?'<button id="rule-stop">Retirar automatización y sus accesos</button>':''):'');
+   config.insertAdjacentHTML('beforeend','<p class="sub">El borrador solo se guarda en esta pestaña hasta cerrar la sesión. Autorizar y compartir cambia los permisos del destinatario.</p><p id="rule-status" role="status"></p>');
+   const status=$('rule-status');
    const chosen=()=>[...config.querySelectorAll('input:checked:not(#allow-plan)')].map(x=>x.value);
    function show(){
     const visible=[],issues=[];
@@ -338,11 +359,54 @@
      try{await rpc('zt_partners50',{p_action:allowed?'stop':'allow',p_email:a.email});await load(true);}catch(e){alert(e.message);}
     };
    }
-   config.onchange=show;show();
+   const selection=()=>({fields:chosen(),strategy:Boolean($('allow-plan')?.checked)});
+   const draft=pendingRules.get(key)||sessionDrafts().get(key);
+   if(draft&&setup){
+    for(const input of config.querySelectorAll('input[type=checkbox]'))
+     input.checked=input.id==='allow-plan'?draft.strategy===true:draft.fields.includes(input.value);
+    status.textContent='Borrador recuperado. Estos cambios están pendientes de autorización.';
+   }
+   if(verifiedRule?.key===key&&setup){
+    const expected=verifiedRule.value;
+    const matches=expected?rule&&rule.strategy===expected.strategy&&JSON.stringify([...rule.fields].sort())===JSON.stringify([...expected.fields].sort()):!rule;
+    if(matches){
+     pendingRules.delete(key);storeDraft(key,null);
+     for(const input of config.querySelectorAll('input[type=checkbox]'))
+      input.checked=input.id==='allow-plan'?rule?.strategy===true:Boolean(rule?.fields.includes(input.value));
+     status.textContent=expected?'Selección guardada y verificada para '+a.email+' · '+a.project+'.':'Automatización retirada.';
+    }else status.textContent='No se pudo verificar el cambio en el servidor. Revisa los permisos antes de volver a intentarlo.';
+    verifiedRule=null;
+   }
+   config.onchange=e=>{
+    if(e.target.type!=='checkbox')return;
+    pendingRules.set(key,selection());
+    status.textContent='Cambios pendientes. Aún no se han compartido.';
+    show();
+   };
+   show();
+   if($('rule-draft'))$('rule-draft').onclick=()=>{
+    pendingRules.set(key,selection());
+    status.textContent=storeDraft(key,selection())?'Borrador guardado en esta pestaña. Permisos sin cambios.':'El navegador bloqueó el almacenamiento. No cierres esta página.';
+   };
+   if($('rule-reset'))$('rule-reset').onclick=()=>{
+    pendingRules.delete(key);storeDraft(key,null);refresh();
+   };
    async function save(action){
-    if(!confirm((action==='stop'?'¿Retirar los permisos automáticos de ':'¿Compartir las fichas y los campos indicados con ')+a.email+' en '+a.project+'?'))return;
-    try{await rpc('kt_portal_rules',{p_action:action,p_email:a.email,p_project:a.project,p_fields:chosen(),p_strategy:Boolean($('allow-plan')?.checked)});await load(true);}
-    catch(e){alert(e.message);}
+    if(busy)return status.textContent='Actualización en curso. Espera un momento y vuelve a pulsar.';
+    const value=selection(),ticket=generation;
+    if(!confirm((action==='stop'?'¿Retirar los permisos automáticos de ':'¿Actualizar los permisos de las fichas actuales y futuras de ')+a.email+' en '+a.project+'?'))return;
+    const controls=[person,...config.querySelectorAll('input,button')];
+    controls.forEach(x=>x.disabled=true);
+    status.textContent='Guardando y comprobando permisos…';
+    try{
+     await rpc('kt_portal_rules',{p_action:action,p_email:a.email,p_project:a.project,p_fields:value.fields,p_strategy:value.strategy});
+     if(ticket!==generation)return;
+     verifiedRule={key,value:action==='stop'?null:value};
+     if(action==='stop'){pendingRules.delete(key);storeDraft(key,null);}
+     await load(true);
+     if(status.isConnected)status.textContent='Actualiza para verificar si el servidor guardó los permisos.';
+    }catch(e){status.textContent='No se pudo confirmar el guardado. '+e.message;}
+    finally{controls.forEach(x=>x.disabled=false);}
    }
    if($('rule-save'))$('rule-save').onclick=()=>save('save');
    if($('rule-stop'))$('rule-stop').onclick=()=>save('stop');
@@ -424,7 +488,7 @@
   }finally{busy=false;if(ticket===generation&&requestedQuarter!==selectedQuarter&&crmConnection.isSignedIn())load();}
  }
  addEventListener('crm-ready',()=>load(true));
- addEventListener('crm-locked',()=>{generation++;portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
+ addEventListener('crm-locked',()=>{generation++;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
  $('portal-refresh').addEventListener('click',()=>load(true));
  $('portal-logout').addEventListener('click',()=>crmConnection.logout());
  document.addEventListener('change',e=>{

@@ -16,3 +16,61 @@
  .zt-content table{font-size:9pt;min-width:0}
  .zt-content article,.zt-content tr{break-inside:avoid}
 }
+.plan27{font:15px/1.5 Manrope,system-ui,sans-serif;color:#173643;max-width:1120px;margin:auto}
+.plan27 .p27tag{font:bold 11px/1.6 Manrope,sans-serif;letter-spacing:1.55px;color:#08746d}
+.plan27 h2{font-size:clamp(26px,3vw,40px);line-height:1.2;letter-spacing:-.04em;margin:8px 0}
+.plan27 p{max-width:830px;margin:10px 0 24px;color:#4c636b}
+.p27metrics,.p27sim,.p27mx{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.p27metrics{border-top:1px solid #d5e0dc;padding:22px 0}
+.p27metrics>div{border-left:3px solid #78cbbc;padding-left:17px;font-size:14px}
+.plan27 strong,.p27sim b{display:block;color:#053e46;font-size:36px;letter-spacing:-.04em;line-height:1.3}
+.p27sim,.p27mx{grid-template-columns:1fr 1fr;padding:24px 28px;border-radius:16px;align-items:center}
+.p27sim{background:#053e46;color:white}
+.plan27 .p27sim .p27tag{color:#92e9d8}
+.plan27 .p27sim h3,.plan27 .p27sim label{color:white;margin:5px 0;display:block}
+.plan27 .p27sim h3{font-size:22px}
+.plan27 .p27sim select{background:white;color:#053e46;width:76px;margin:4px;padding:8px;border-radius:8px}
+.p27sim b{font-size:47px;color:white}
+.p27bar meter{width:100%;height:17px;background:#ffbc87;border:0;border-radius:7px;overflow:hidden}
+.p27bar meter::-webkit-meter-bar{background:#ffbc87;border:none}
+.p27bar meter::-webkit-meter-optimum-value{background:#7fe0ca}
+.plan27 small{display:block;margin:10px 0 22px;color:#52666b}
+.p27mx{grid-template-columns:2fr 3fr;background:#f8f3eb}
+.p27mx strong{font-size:25px;margin-top:8px}
+@media(max-width:720px){.p27metrics,.p27sim,.p27mx{grid-template-columns:1fr;gap:14px}.p27sim,.p27mx{padding:18px}}
+@media print{.plan27{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.plan27 .p27actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 34px;margin:6px 0 26px}
+.p27actions>div{border-top:1px solid #d5e0dc;padding-top:14px;break-inside:avoid}
+.p27actions>div:last-child{grid-column:1/-1}
+.plan27 .p27actions h3{color:#056568;font-size:17px;margin:0 0 6px}
+.p27mx,.p27sim{break-inside:avoid}
+@media(max-width:720px){.plan27 .p27actions{grid-template-columns:1fr}}
+
+/* Gestión de accesos: alinear la casilla con la primera línea de la etiqueta. */
+body[data-portal] :is(#rule-config .fields, .share-fields) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .25rem 1rem;
+}
+body[data-portal] label:has(> input[type="checkbox"]) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  gap: 10px;
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: .9rem;
+  line-height: 22px;
+}
+body[data-portal] label > input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: #056568;
+  cursor: pointer;
+}
