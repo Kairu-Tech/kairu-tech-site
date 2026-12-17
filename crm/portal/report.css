@@ -74,3 +74,39 @@ body[data-portal] label > input[type="checkbox"] {
   accent-color: #056568;
   cursor: pointer;
 }
+
+/* Zentynel · importes del proyecto y cartera */
+.period57{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:0;z-index:3;background:#073f46;color:#fff;border-radius:14px;overflow:hidden;font-variant-numeric:tabular-nums}
+.period57 div{padding:14px 18px;border-left:1px solid #ffffff24}
+.period57 div:first-child{background:#09695f;border:0}
+.period57 small,.period57 strong{display:block;color:inherit;line-height:1.35}
+.period57 small{font-size:.82rem;color:#d0f0e9}
+.period57 strong{font-size:clamp(1rem,1.8vw,1.55rem);overflow-wrap:anywhere}
+.criteria57{margin:8px 0 14px;font-size:.81rem;color:#44616a}
+.criteria57 summary,.channel57 summary{cursor:pointer}
+.zt-content:has(.channel57){padding:16px}
+.channel57 h3,.channel57 h4{margin:0 0 8px}
+.channel57 h4{font-size:.91rem}
+.channel57 table{width:100%;min-width:0;font-size:.87rem;font-variant-numeric:tabular-nums}
+.channel57 tr.card{display:table-row;box-shadow:none;background:white}
+.channel57 td,.channel57 th{text-align:right;vertical-align:middle;padding:12px 9px;white-space:nowrap}
+.channel57 th:first-child{text-align:left;white-space:normal}
+.channel57 td:nth-child(4){color:#08665d;font-weight:800}
+.channel57 meter{display:block;width:100%;height:13px;accent-color:#078172}
+.channel57 meter::-webkit-meter-optimum-value{background:#078172}
+.channel57 details{font-size:.8rem;color:#44616a}
+.channel57 .criteria57{margin:10px 0 0}
+@media(max-width:900px){
+ .period57{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .period57 div{padding:7px 10px}
+ .period57 small{font-size:.73rem}
+ .channel57 thead{display:none}
+ .channel57 table,.channel57 tbody,.channel57 th{display:block;width:100%}
+ .channel57 tr.card{display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:6px;margin-bottom:8px}
+ .channel57 th{grid-column:1/-1}
+ .channel57 td,.channel57 th{text-align:left;padding:5px;white-space:normal;overflow-wrap:anywhere}
+ .channel57 td:before{display:block;content:attr(data-label);font-size:.75rem;color:#44616a;font-weight:400}
+}
+@media print{.period57{position:static;color:#073f46;background:white}.period57 div:first-child{background:white}.period57 small{color:inherit}}
+.channel57 .split57{display:grid;gap:3px;margin:9px 0;font-weight:400}
+.channel57 .split57 span{background:#e6f4f1;color:#075952;padding:4px 8px;border-radius:6px;overflow-wrap:anywhere}

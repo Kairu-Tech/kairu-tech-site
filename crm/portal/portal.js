@@ -72,9 +72,9 @@
   if(!p)return '<p class="report-alert" role="status">Potencial de clientes actuales no disponible. Actualiza el informe antes de interpretar las cifras.</p>';
   return '<section class="portal-growth" aria-label="Potencial comercial"><div class="source-heading"><h3>Potencial de clientes actuales</h3>'+reportHelp(panel.project+(preview?'-preview':'')+'-growth','Modelos de crecimiento','Cada cuenta cuenta una vez: ampliación por diferencia de paquetes o nueva licencia municipal íntegra. Esta última no es crecimiento neto si cesa el ingreso de SATARA. Fuera del forecast.')+'</div><div class="portal-finance"><article class="finance-card"><span>Ampliar licencias actuales · EUR/año</span><strong>'+esc(priced?'+'+money(p.growthAnnual,'EUR'):'—')+'</strong><small>'+esc(priced)+' cuentas · '+esc(p?.growthUsers||0)+' usuarios adicionales</small></article><article class="finance-card growth-primary"><span>Pasar a contratación municipal · EUR/año</span><strong>'+esc(municipal?money(p.municipalAnnual,'EUR'):'—')+'</strong><small>'+esc(municipal)+' cuentas · contrato completo, no incremento neto</small></article></div><div class="funded-counters"><span><strong>'+esc(p?.sataraCount??'—')+'</strong> cuentas financiadas por SATARA</span><span><strong>'+esc(p?.sataraUnvalued??'—')+'</strong> por valorar</span></div>'+(pending?issueNotice(panel.project,'pending',pending+' cuentas sin cálculo completo',preview):'')+(unconfirmed?issueNotice(panel.project,'expired',unconfirmed+' licencias vencidas · base por confirmar',preview):'')+'</section>';
  }
- function dashboard(panel,financial=panel.financial,preview=false){
+ function dashboard(panel,financial=panel.financial,preview=false,compact=false){
   const key=panel.project+(preview?'-preview':'');
-  return '<section class="portal-dashboard"><div class="portal-project-heading"><h2>'+esc(projects[panel.project]||panel.project)+'</h2><span class="sub">'+(!panel.asOf||!Number.isFinite(Date.parse(panel.asOf))?'Fecha no disponible':esc(new Date(panel.asOf).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'})))+'</span></div>'+(financial?financialPanel(panel,preview)+potentialPanel(panel,preview):'')+'<h3 class="report-activity-heading">Actividad comercial</h3><div class="portal-kpis">'+metric('Oportunidades abiertas',panel.opportunities)+metric('Acciones pendientes',panel.actionsWeek)+metric('Cuentas',panel.clients)+metric('Por renovar',panel.renewals)+'</div><div class="portal-details"><details class="portal-fold" data-portal-detail="'+esc(key+'-stages')+'"'+(expanded.has(key+'-stages')?' open':'')+'><summary><span>Pipeline por estado</span><small>'+esc(panel.stages?.length||0)+' estados</small></summary>'+(panel.stages?.length?'<div class="scroll"><table><thead><tr><th>Estado</th><th>Oportunidades</th></tr></thead><tbody>'+panel.stages.map(r=>'<tr><td>'+esc(r.stage)+'</td><td>'+esc(r.count)+'</td></tr>').join('')+'</tbody></table></div>':'<p>Sin oportunidades registradas.</p>')+'</details><details class="portal-fold" data-portal-detail="'+esc(key+'-renewals')+'"'+(expanded.has(key+'-renewals')?' open':'')+'><summary><span>Renovaciones y seguimiento</span><small class="'+(panel.expiredUnconfirmed?'warm-badge':'')+'">'+esc(panel.expiredUnconfirmed)+' vencidas por confirmar</small></summary><div class="renewal-summary">'+[['Renovadas',panel.renewed],['Finalizadas',panel.ended],['Vencen en 90 días',panel.due90],['Acciones vencidas',panel.overdueActions]].map(([label,count])=>'<div><span>'+label+'</span><strong>'+esc(count)+'</strong></div>').join('')+'</div><p class="sub">Periodos de licencia; no clientes únicos.</p></details></div>'+(financial?financialDetails(panel,preview):'')+'</section>';
+  return '<section class="portal-dashboard"><div class="portal-project-heading"><h2>'+esc(projects[panel.project]||panel.project)+'</h2><span class="sub">'+(!panel.asOf||!Number.isFinite(Date.parse(panel.asOf))?'Fecha no disponible':esc(new Date(panel.asOf).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'})))+'</span></div>'+(financial?(compact?'':financialPanel(panel,preview))+potentialPanel(panel,preview):'')+'<h3 class="report-activity-heading">Actividad comercial</h3><div class="portal-kpis">'+metric('Oportunidades abiertas',panel.opportunities)+metric('Acciones pendientes',panel.actionsWeek)+metric('Cuentas',panel.clients)+metric('Por renovar',panel.renewals)+'</div><div class="portal-details"><details class="portal-fold" data-portal-detail="'+esc(key+'-stages')+'"'+(expanded.has(key+'-stages')?' open':'')+'><summary><span>Pipeline por estado</span><small>'+esc(panel.stages?.length||0)+' estados</small></summary>'+(panel.stages?.length?'<div class="scroll"><table><thead><tr><th>Estado</th><th>Oportunidades</th></tr></thead><tbody>'+panel.stages.map(r=>'<tr><td>'+esc(r.stage)+'</td><td>'+esc(r.count)+'</td></tr>').join('')+'</tbody></table></div>':'<p>Sin oportunidades registradas.</p>')+'</details><details class="portal-fold" data-portal-detail="'+esc(key+'-renewals')+'"'+(expanded.has(key+'-renewals')?' open':'')+'><summary><span>Renovaciones y seguimiento</span><small class="'+(panel.expiredUnconfirmed?'warm-badge':'')+'">'+esc(panel.expiredUnconfirmed)+' vencidas por confirmar</small></summary><div class="renewal-summary">'+[['Renovadas',panel.renewed],['Finalizadas',panel.ended],['Vencen en 90 días',panel.due90],['Acciones vencidas',panel.overdueActions]].map(([label,count])=>'<div><span>'+label+'</span><strong>'+esc(count)+'</strong></div>').join('')+'</div><p class="sub">Periodos de licencia; no clientes únicos.</p></details></div>'+(financial?financialDetails(panel,preview):'')+'</section>';
  }
  function afterQuarter(q){
   const n=Number(q.at(-1)),year=Number(q.slice(0,4));
@@ -117,7 +117,8 @@
    if(page.length<250)return result;
   }
  }
- function ownerBook(records){
+ function ownerBook(records,visible=null){
+  const authorized=visible&&new Map(visible.map(r=>[r.id,r.data]));
   const groups=new Map();
   for(const {kind,id,name,data:d} of records){
    if(kind!=='client')continue;
@@ -129,6 +130,14 @@
    if(partner){g.active ||= d.collaborationStatus==='Colaborador activo';continue;}
    const account=d.directoryAccountId||id;
    g.accounts.add(account);
+   const fields=authorized?authorized.get(id):d;
+   for(const k of ['country','sector']){
+    const label=String(fields?.[k]||'').trim();
+    if(!label)continue;
+    const counts=g[k]??=new Map();
+    if(!counts.has(label))counts.set(label,new Set());
+    counts.get(label).add(account);
+   }
    if(d.clientStatus==='Actual')g.customers.add(account);
    if(/^\d{4}-\d{2}-\d{2}/.test(d.lastInteraction))g.contacted.add(account);
    if(Array.isArray(d.contacts))d.contacts.forEach((c,i)=>{
@@ -136,7 +145,8 @@
      g.contacts.add(c.directoryContactId||String(c.email||'').trim().toLowerCase()||id+':'+i);
    });
   }
-  return [...groups.values()].map(g=>({name:g.name,active:g.active,accounts:g.accounts.size,customers:g.customers.size,contacts:g.contacts.size,contacted:g.contacted.size}));
+  const split=m=>Array.from(m||[],([label,set])=>({label,n:set.size}));
+  return [...groups.values()].map(g=>({country:split(g.country),sector:split(g.sector),name:g.name,active:g.active,accounts:g.accounts.size,customers:g.customers.size,contacts:g.contacts.size,contacted:g.contacted.size}));
  }
  let privateReport=null,simulation=null,recipient='',privateError=false;
  const isSelf=a=>a.email.toLowerCase()===crmConnection.currentEmail?.()?.toLowerCase();
@@ -155,7 +165,7 @@
    return {...d,data:Object.fromEntries(fields.filter(k=>d.data?.[k]!=null).map(k=>[k,d.data[k]]))};
   });
   const ids=new Set(visible.filter(r=>r.kind==='client').map(r=>r.id));
-  portfolio=emails?.includes(recipient.toLowerCase())&&source?ownerBook(source.filter(r=>ids.has(r.id))):null;
+  portfolio=emails?.includes(recipient.toLowerCase())&&source?ownerBook(source.filter(r=>ids.has(r.id)),visible):null;
   plan27=tools?.rules?.some(r=>same(r)&&r.project==='zentynel'&&r.strategy===true)?tools.plan:null;
   const panel=dashboards.find(x=>x.project==='zentynel');
   const finance=person.financial===true&&panel?.financial===true;
@@ -166,53 +176,69 @@
  }
  function zPartners(deals,financial,book=null,internal=false){
   const base=new Map((book||[]).map(b=>[partnerName(b.name),b]));
-  const cards=()=>[...base.values()].map(b=>{
-   const ratio=b.accounts?(100*b.customers/b.accounts).toLocaleString('es-ES',{maximumFractionDigits:1})+' %':'—';
-   const stats=[['Cuentas aportadas',b.accounts],['Contactos identificados',b.contacts],['Cuentas contactadas',b.contacted],['Clientes actuales',b.customers],['Conversión',ratio]];
-   return '<article class="card"><h4>'+esc(b.name)+(b.active?' · Partner activo':'')+'</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1em">'+stats.map(([label,n])=>'<div><small>'+label+'</small><br><strong style="font-size:1.45em">'+esc(String(n))+'</strong></div>').join('')+'</div></article>';
-  }).join('');
-
+  const year=selectedQuarter.slice(0,4),quarter=selectedQuarter.slice(-2);
   const groups=new Map(),seen=new Set();
   let unlinked=0,undated=0,unnamed=0;
   for(const record of deals){
    const d=record.data;
-   if(!d||d.opportunityPurpose==='collaboration'||['Cierre perdido','Cierre ganado','En pausa'].includes(d.stage)||d.quoteStatus==='Rechazado'||d.channelType==='Venta directa')continue;
+   if(!d||d.opportunityPurpose==='collaboration'||['Cierre perdido','En pausa'].includes(d.stage)||d.quoteStatus==='Rechazado'||d.channelType==='Venta directa')continue;
    if(record.id&&seen.has(record.id))continue;
    if(record.id)seen.add(record.id);
    const name=partnerName(d.channelPartner);
    if(!name){unnamed++;continue;}
    const date=String(d.closeDate||'');
    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date){undated++;continue;}
-   if(date.slice(0,4)+'-T'+Math.ceil(Number(date.slice(5,7))/3)!==selectedQuarter)continue;
+   const won=d.stage==='Cierre ganado',current='T'+Math.ceil(Number(date.slice(5,7))/3)===quarter;
+   if(date.slice(0,4)!==year||(!current&&!won))continue;
    if(!d.sourcePartnerId)unlinked++;
    const key=d.sourcePartnerId?'id:'+d.sourcePartnerId:'name:'+name;
-   const row=groups.get(key)||{name,n:0,total:0,priced:0,probable:0,possible:0,classified:0};
-   row.n++;
-   const value=Number(d.amount);
-   if(financial&&d.currency===selectedCurrency&&value>0&&Number.isFinite(value)){
-    row.total+=value;row.priced++;
-    if(d.forecastCategory==='Probable'){row.probable+=value;row.classified++;}
-    if(d.forecastCategory==='Posible'){row.possible+=value;row.classified++;}
-    if(d.forecastCategory==='Fuera de previsión')row.classified++;
-   }
+   const row=groups.get(key)||{name,n:0,annual:0,sold:0,probable:0,possible:0};
    groups.set(key,row);
+   const value=Number(d.amount),priced=financial&&value>0&&Number.isFinite(value)&&d.currency===selectedCurrency;
+   if(won){
+    if(!priced){row.missingAnnual=true;if(current)row.missingSold=true;}
+    else{row.annual+=value;if(current)row.sold+=value;}
+    continue;
+   }
+   row.n++;
+   if(!d.stage||!priced||!['Probable','Posible','Fuera de previsión'].includes(d.forecastCategory))row.partial=true;
+   else if(d.forecastCategory==='Probable')row.probable+=value;
+   else if(d.forecastCategory==='Posible')row.possible+=value;
   }
   const names=new Set([...groups.values()].map(g=>g.name));
-  for(const [name,b] of base)if(!names.has(name)&&!b.accounts&&!b.contacts&&!b.customers&&!b.contacted)base.delete(name);
-  for(const name of base.keys())if(!names.has(name))groups.set('empty:'+name,{name,n:0,total:0,priced:0,classified:0});
-  const value=n=>esc(money(n,selectedCurrency));
-  const rows=[...groups.values()].sort((a,b)=>b.total-a.total||b.n-a.n).map(g=>{
-   const full=g.n>0&&g.classified===g.n;
-   return '<tr><th>'+esc(g.name)+'</th><td>'+g.n+'</td>'+(financial?
-    '<td>'+(g.priced?value(g.total):'—')+(g.n?' ('+g.priced+'/'+g.n+')':'')+'</td><td>'+(full?value(g.probable):'—')+'</td><td>'+(full?value(g.possible):'—')+'</td>':'')+'</tr>';
+  for(const [name,b] of base)if(!names.has(name)&&(b.accounts||b.contacts||b.customers||b.contacted))groups.set(name,{name,n:0});
+  const amount=v=>v==null?'—':esc(money(v,selectedCurrency));
+  const rows=[...groups.values()].sort((a,b)=>(b.annual||0)-(a.annual||0)||b.n-a.n).map(g=>{
+   const b=base.get(g.name);
+   const ratio=b?.accounts?(100*b.customers/b.accounts).toLocaleString('es-ES',{maximumFractionDigits:1})+' %':'';
+   const conversion=ratio?'<b>'+esc(b.customers)+' de '+esc(b.accounts)+'</b> · '+ratio+'<meter aria-label="Conversión" max="'+Number(b.accounts)+'" value="'+Number(b.customers)+'"></meter>':'—';
+   const cell=(title,v)=>'<td data-label="'+title+'">'+v+'</td>';
+   const breakdown=(title,items)=>items?.length?'<div class="split57"><b>'+title+'</b>'+[...items].sort((a,b)=>b.n-a.n).map(v=>'<span>'+esc(v.label)+' · '+esc(v.n)+'</span>').join('')+'</div>':'';
+   const geo=breakdown('País',b?.country)+breakdown('Sector',b?.sector);
+   const details=b?'<details><summary>'+(geo?'Desglose de cuentas':'Contactos')+'</summary>'+geo+esc(b.contacts)+' identificados · '+esc(b.contacted)+' cuentas contactadas</details>':'';
+   return '<tr class="card"><th scope="row"><h4>'+esc(g.name)+'</h4>'+details+'</th>'+
+    cell('Abiertas',g.n)+cell('Clientes / cuentas',conversion)+(financial?
+    cell('Vendido '+year,amount(g.missingAnnual?null:g.annual))+cell('Vendido '+quarter,amount(g.missingSold?null:g.sold))+
+    cell('Probable '+quarter,amount(g.partial?null:g.probable))+cell('En evaluación',amount(g.partial?null:g.possible)):'')+'</tr>';
   });
-  return (base.size?'<h3>Cartera actual</h3><p>'+(internal?'Cuentas del CRM':'Fichas compartidas')+' de Zentynel, sin filtro trimestral. Contactadas según la última interacción de la cuenta. Conversión = clientes actuales / cuentas aportadas.</p>'+cards():
-    '<p>'+(book?(internal?'Sin cuentas del CRM con distribuidor identificado.':'Sin cuentas compartidas con distribuidor identificado.'):'Cartera no disponible. Solo se muestran oportunidades compartidas.')+'</p>')+
-   '<h3>Previsión por distribuidor · '+esc(quarterLabel(selectedQuarter))+'</h3><p>Abiertas con cierre previsto en el trimestre. Un cero indica que no hay operaciones visibles con esos criterios.</p>'+
-   (rows.length?'<div class="scroll"><table><thead><tr><th>Distribuidor</th><th>Abiertas</th>'+(financial?'<th>Importe visible · '+esc(selectedCurrency)+'</th><th>Cierre previsto</th><th>En evaluación</th>':'')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p>Sin operaciones desglosables para este trimestre.</p>')+
-   (financial?'<p class="sub">Las dos categorías son independientes y excluyen ventas ya ganadas. Si falta importe, moneda o categoría en alguna operación, se muestra — en la previsión de ese distribuidor.</p>':'')+
-   (unlinked?'<p>Sin identificador de distribuidor · '+unlinked+'. Agrupación provisional por nombre exacto.</p>':'')+
-   (unnamed||undated?'<p>Fichas abiertas sin atribuir de cualquier periodo · Sin distribuidor visible '+unnamed+' · Sin fecha válida '+undated+'</p>':'');
+  return '<section class="channel57"><h3>Distribuidores · '+esc(quarterLabel(selectedQuarter))+'</h3>'+
+   (rows.length?'<div class="scroll"><table><thead><tr><th>Distribuidor</th><th>Abiertas</th><th>Clientes / cuentas</th>'+(financial?'<th>Vendido '+year+'</th><th>Vendido '+quarter+'</th><th>Probable '+quarter+'</th><th>En evaluación</th>':'')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p>Sin actividad visible para este periodo.</p>')+
+   '<details class="criteria57"><summary>Cómo se calcula'+(unlinked||unnamed||undated?' · Revisar atribución':'')+'</summary><p>Cartera actual sin filtro de fechas. Ventas por fecha de cierre de las fichas visibles. Probables y en evaluación solo incluyen abiertas del trimestre. El guion indica datos insuficientes o sin desglose en la moneda elegida.</p>'+
+   (unlinked?'<p>Agrupadas por nombre sin identificador · '+unlinked+'</p>':'')+
+   (unnamed||undated?'<p>Sin distribuidor visible · '+unnamed+' · Sin fecha válida · '+undated+'</p>':'')+'</details></section>';
+ }
+ let annualPeriods=[];
+ function periodStrip(){
+  const year=selectedQuarter.slice(0,4),q=selectedQuarter.slice(-2);
+  const values=annualPeriods.map(f=>f?.currencies?.find(c=>c.currency===selectedCurrency));
+  const current=values[Number(q[1])-1];
+  const valid=n=>n!=null&&n!==''&&Number.isFinite(Number(n));
+  const complete=values.length===4&&values.every(v=>valid(v?.won));
+  const annual=complete?values.reduce((sum,v)=>sum+Number(v.won),0):null;
+  const item=(label,n)=>'<div><small>'+label+'</small><strong>'+(valid(n)?esc(money(n,selectedCurrency)):'—')+'</strong></div>';
+  const pending=annualPeriods.some(f=>f?.missingCount||f?.undatedCount);
+  return '<aside class="period57" aria-label="Total Zentynel">'+item('Zentynel · Vendido '+year,annual)+item('Vendido '+q,current?.won)+item('Previsión '+q,current?.base)+item('Escenario optimista '+q,current?.optimistic)+'</aside>'+
+   '<details class="criteria57"><summary>Ventas sin IVA · '+esc(selectedCurrency)+(pending?' · Datos pendientes':'')+(!complete?' · Año incompleto':'')+'</summary><p>Total del proyecto, incluida la venta directa. Vendido suma ventas ganadas, no cobros. La previsión incluye lo vendido y lo probable. El escenario optimista añade lo que está en evaluación. Sin los cuatro trimestres en esta moneda se muestra —.</p></details>';
  }
  let published=null,previewCut=null,publicationMessage='',publicationTicket=0;
  function clearPublications(){
@@ -290,7 +316,7 @@
   const list=rows=>'<div class="portal-records">'+rows.map(card).join('')+'</div>';
   let body='';
   if(zTab==='Resumen'){
-   body=dashboard(panel,finance,Boolean(simulation));
+   body=dashboard(panel,finance,Boolean(simulation),true);
    if(finance){
     const c=nextForecast?.currencies?.find(x=>x.currency===selectedCurrency);
     body+='<div class="card zt-row"><strong>Siguiente trimestre · '+esc(quarterLabel(afterQuarter(selectedQuarter)))+'</strong><span>Previsto · '+(c?.base!=null?esc(money(c.base,selectedCurrency)):'No disponible')+'</span></div>';
@@ -306,7 +332,7 @@
    if(internal)body=body.replaceAll(' compartidas</h3>',' del CRM</h3>').replaceAll('Sin fichas compartidas.','Sin fichas en el CRM.');
    if(privateError&&!simulation)body='<p role="alert">No se pudo leer el CRM. Pulsa Actualizar para reintentar.</p>';
   }
-  return '<section class="zt-report"><div class="zt-tabs">'+tabs.map(t=>'<button type="button" data-zt="'+t+'" aria-pressed="'+(t===zTab)+'">'+t+'</button>').join('')+'<button type="button" id="zt-print">Imprimir / PDF</button></div><div class="zt-content">'+body+'</div></section>';
+  return '<section class="zt-report"><div class="zt-tabs">'+tabs.map(t=>'<button type="button" data-zt="'+t+'" aria-pressed="'+(t===zTab)+'">'+t+'</button>').join('')+'<button type="button" id="zt-print">Imprimir / PDF</button></div>'+(finance?periodStrip():'')+'<div class="zt-content">'+body+'</div></section>';
  }
  async function readHistory(save){
   const ticket=++historyTicket,session=generation;
@@ -436,7 +462,7 @@
     const proposed=new Set(visible.filter(r=>r.kind==='client').map(r=>r.id));
     const clientIds=new Set(admin.records.filter(r=>r.kind==='client'&&r.project===a.project).map(r=>r.id));
     const actual=admin.shares.filter(x=>same(x)&&x.enabled&&clientIds.has(x.recordId)).length;
-    const book=Array.isArray(previewRecords)?ownerBook(previewRecords.filter(r=>proposed.has(r.id))):null;
+    const book=Array.isArray(previewRecords)?ownerBook(previewRecords.filter(r=>proposed.has(r.id)),visible):null;
     const sharedIds=new Set(admin.shares.filter(x=>same(x)&&x.enabled).map(x=>x.recordId));
     const details=['opportunity','license'].map(kind=>{
      const count=admin.records.filter(d=>d.project===a.project&&d.kind===kind&&sharedIds.has(d.id)).length;
@@ -559,11 +585,15 @@
    if(ticket!==generation||!crmConnection.isSignedIn())return;
    if(requestedQuarter!==selectedQuarter)return;
    const next=afterQuarter(requestedQuarter);
-   let upcoming=null;
+   let upcoming=null,periods=[];
    if(!managing&&summary.some(p=>p.project==='zentynel'&&p.financial===true)){
-    const result=await rpc('crm_portal_forecast',{p_quarter:next}).catch(()=>[]);
+    const quarters=[1,2,3,4].map(t=>requestedQuarter.slice(0,4)+'-T'+t);
+    const results=await Promise.all([...new Set([...quarters,next])].map(async q=>{
+     const list=q===requestedQuarter?forecastResult.data:await rpc('crm_portal_forecast',{p_quarter:q}).catch(()=>[]);
+     return Array.isArray(list)?list.find(r=>r.project==='zentynel'&&r.quarter===q&&r.model==='categorical-v1'):null;
+    }));
     if(ticket!==generation||!crmConnection.isSignedIn()||requestedQuarter!==selectedQuarter)return;
-    upcoming=Array.isArray(result)?result.find(r=>r.project==='zentynel'&&r.quarter===next&&r.model==='categorical-v1'):null;
+    periods=results.slice(0,4);upcoming=results.find(f=>f?.quarter===next);
    }
    let source=null;
    if(nextContext.owner&&!managing&&summary.some(p=>p.project==='zentynel')){
@@ -579,7 +609,7 @@
    }
    partnerAccess=managing&&Array.isArray(partnerResult?.emails)?partnerResult.emails:null;
    portfolio=!managing&&Array.isArray(partnerResult?.portfolio)?partnerResult.portfolio:null;
-   nextForecast=upcoming;
+   nextForecast=upcoming;annualPeriods=periods;
 
    context=nextContext;archivedProjects=new Set((projectState?.projects||[]).filter(p=>['Finalizado','No contratado'].includes(p.status)).map(p=>p.id));potentials=Array.isArray(potentialResult)?potentialResult:[];dashboards=summary;projectAdmin=access;forecasts=forecastResult.data;forecastError=forecastResult.error;
    simulation=null;privateReport=null;privateError=false;
@@ -603,7 +633,7 @@
   }finally{busy=false;if(ticket===generation&&requestedQuarter!==selectedQuarter&&crmConnection.isSignedIn())load();}
  }
  addEventListener('crm-ready',()=>load(true));
- addEventListener('crm-locked',()=>{generation++;simulation=null;recipient='';privateReport=null;privateError=false;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
+ addEventListener('crm-locked',()=>{generation++;annualPeriods=[];simulation=null;recipient='';privateReport=null;privateError=false;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
  $('portal-refresh').addEventListener('click',()=>load(true));
  $('portal-logout').addEventListener('click',()=>crmConnection.logout());
  document.addEventListener('change',e=>{
