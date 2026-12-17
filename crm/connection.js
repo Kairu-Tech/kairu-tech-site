@@ -358,5 +358,5 @@ window.crmConnection = (() => {
   }
 
   addEventListener('DOMContentLoaded', start);
-  return { request, logout, isSignedIn: () => Boolean(session) };
+  return { request, logout, currentEmail: () => session?.user?.email || '', isSignedIn: () => Boolean(session) };
 })();
