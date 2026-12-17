@@ -91,8 +91,8 @@
   const btn = (a, t, i = '') =>
     '<button type="button" data-di="' + a + '" data-i="' + esc(i) + '">' + esc(t) + '</button>';
   const choices = (id, list, v) => '<select id="di-' + id + '">' + opts(list, v) + '</select>';
-  const rpc = (action, args = {}) =>
-    crmConnection.request('rpc/kt_directory_import', {
+  const rpc = (action, args = {}, extended=false) =>
+    crmConnection.request(extended?'rpc/kt_directory_import54':'rpc/kt_directory_import', {
       method: 'POST',
       body: JSON.stringify({ p_action: action, ...args }),
     });
@@ -124,6 +124,8 @@
       if ($('di-remember').checked) localStorage.setItem(s.storage, JSON.stringify(s.map));
       else localStorage.removeItem(s.storage);
     } catch {}
+    s.conflicts=new Set();
+    s.fillBlank=false;
     s.items = s.table.data.map(({ row, cells }) => {
       const d = Object.fromEntries(fields.map(([k]) => [k, String(cells[s.map[k]] ?? '').trim()]));
       let split = false;
@@ -157,6 +159,26 @@
     const legacy = rows.flatMap((r) =>
       ['client', 'opportunity'].includes(r.data.kind) ? readStoredContacts(r.data) : [],
     );
+    const index=(items,by)=>{
+      const map=new Map();
+      for(const row of items){
+        const id=by(row);
+        if(!map.has(id))map.set(id,[]);
+        map.get(id).push(row);
+      }
+      return map;
+    };
+    const accounts=index(dir.accounts,x=>key(x.data.name));
+    const linksByAccount=index(dir.links.filter(l=>l.active!==false),x=>x.accountId);
+    const clients=rows.filter(x=>x.data.kind==='client');
+    const clientsByName=index(clients,x=>key(x.data.name));
+    const projectRows=clients.filter(x=>x.data.project===s.project);
+    const byId=new Map(projectRows.map(x=>[x.data.id,x]));
+    const linkedRows=index(projectRows,x=>x.data.directoryAccountId);
+    const byEmail=index(dir.contacts,x=>normalizeContactEmail(x.data.email));
+    const byAccount=index(dir.contacts,x=>x.account_id);
+    const blockedIds=new Set(people),oldEmails=new Set(legacy.map(c=>normalizeContactEmail(c.email)));
+    const emailGroups=index(s.items.filter(x=>!x.skip&&x.d.email),x=>normalizeContactEmail(x.d.email));
     const list = s.items.map((item) => {
       const { row, d } = item,
         tags = ['all'],
@@ -174,16 +196,8 @@
         d[k] = core.enums[k].find((v) => norm(v) === norm(d[k])) || d[k];
       if (item.skip) return stop('manual', 'Omitida por ti');
       if (!key(d.name)) return stop('missing', 'Falta la cuenta');
-      if (
-        d.email &&
-        s.items.some(
-          (other) =>
-            other !== item &&
-            !other.skip &&
-            normalizeContactEmail(other.d.email) === d.email &&
-            key(other.d.name) !== key(d.name),
-        )
-      ) {
+      if(s.conflicts?.has(row))return stop('review','Coincidencia detectada al comprobar la base. Revisa la cuenta antes de reintentar.');
+      if(d.email && emailGroups.get(d.email)?.some(other=>key(other.d.name)!==key(d.name))){
         tags.push('dup');
         return stop('review', 'Correo en varias cuentas. Omite la fila incorrecta');
       }
@@ -202,7 +216,7 @@
       const has = personKeys.some((k) => d[k]);
       if (has && !d.email && !(d.firstName && (d.phone || d.mobile)))
         return stop('missing', 'Falta email o nombre con teléfono');
-      const matches = (r.options = dir.accounts.filter((a) => key(a.data.name) === key(d.name)));
+      const matches = (r.options = accounts.get(key(d.name)) || []);
       if (matches.length === 1 && item.choice && item.choice !== matches[0].id)
         return stop('review', 'Revisa de nuevo el vínculo');
       const a = matches.find((x) => x.id === item.choice) || (matches.length === 1 ? matches[0] : null);
@@ -216,40 +230,21 @@
       )
         return stop('review', 'Elige la cuenta correcta');
       if (a && blocked(a.data)) return stop('review', 'Cuenta bloqueada');
-      const links = dir.links.filter((l) => a && l.active !== false && l.accountId === a.id);
-      const records = rows.filter(
-        (x) =>
-          x.data.kind === 'client' &&
-          x.data.project === s.project &&
-          (links.some((l) => l.recordId === x.data.id) || (a && x.data.directoryAccountId === a.id)),
-      );
-      if (
-        records.length > 1 ||
-        rows.some(
-          (x) =>
-            x.data.kind === 'client' &&
-            key(x.data.name) === key(d.name) &&
-            (!a || (x.data.project === s.project && !records.includes(x))),
-        )
-      )
-        return stop('review', 'Ficha sin vínculo inequívoco');
+      const links=a?(linksByAccount.get(a.id)||[]):[];
+      const records=a?[...new Set([...(linkedRows.get(a.id)||[]),...links.map(l=>byId.get(l.recordId)).filter(Boolean)])]:[];
+      if(records.length>1||clientsByName.get(key(d.name))?.some(x=>!a||(x.data.project===s.project&&!records.includes(x))))
+        return stop('review','Ficha sin vínculo inequívoco');
       const old = records[0],
         id = a?.id || key(d.name);
       r.id = id;
       tags.push(a ? 'old' : 'fresh');
       if (a && !old) tags.push('link');
-      const candidates = has
-        ? dir.contacts.filter((c) =>
-            d.email
-              ? normalizeContactEmail(c.data.email) === d.email
-              : c.account_id === a?.id &&
-                [phone(c.data.phone), phone(c.data.mobile)].some((n) => n && [d.phone, d.mobile].includes(n)),
-          )
-        : [];
+      const candidates=!has?[]:d.email?(byEmail.get(d.email)||[]):(byAccount.get(a?.id)||[]).filter(c=>
+        [phone(c.data.phone),phone(c.data.mobile)].some(n=>n&&[d.phone,d.mobile].includes(n)));
       const c = candidates[0];
       if (c) {
         tags.push('known');
-        if (candidates.length > 1 || c.account_id !== a?.id || blocked(c.data) || people.includes(c.id)) {
+        if (candidates.length > 1 || c.account_id !== a?.id || blocked(c.data) || blockedIds.has(c.id)) {
           tags.push('dup');
           return stop('review', 'Contacto bloqueado, ambiguo o de otra cuenta');
         }
@@ -259,9 +254,18 @@
             norm([d.firstName, d.lastName].join(' '))
         )
           return stop('review', 'Teléfono compartido');
+        const changed=personKeys.filter(k=>k!=='email'&&d[k]&&c.data[k]&&norm(c.data[k])!==norm(d[k]));
+        if(changed.length){
+          const detail=changed.map(k=>fields.find(f=>f[0]===k)[1]+': '+c.data[k]+' → '+d[k]).join(' · ');
+          const alreadyLinked=old&&links.some(l=>l.recordId===old.data.id&&l.contactId===c.id);
+          if(!item.approved||alreadyLinked){
+            r.confirmable=!alreadyLinked;
+            return stop('review','Datos diferentes. Se conserva el contacto actual. '+detail);
+          }
+        }
         if (old && links.some((l) => l.recordId === old.data.id && l.contactId === c.id))
           return stop('dup', 'Contacto ya vinculado');
-      } else if (d.email && legacy.some((p) => normalizeContactEmail(p.email) === d.email))
+      } else if (d.email && oldEmails.has(d.email))
         return stop('review', 'Correo en ficha antigua');
       const signature = d.email || id + '|' + (d.mobile || d.phone);
       if (has && seen.has(signature)) {
@@ -279,9 +283,9 @@
       let g = batch.get(id);
       if (
         g &&
-        !old &&
         accountKeys.some(
           (k) =>
+            (!old||['website','country','region','province','municipality','address','sector'].includes(k)) &&
             k !== 'name' &&
             k !== 'notes' &&
             k !== 'contactSource' &&
@@ -319,6 +323,7 @@
             : { ...pick(d, [...personKeys, 'department', 'contactSource', 'notes']) },
         );
       }
+      r.group=g;
       tags.push('ok');
       r.msg =
         (old ? 'Añadir contacto' : a ? 'Vincular' : 'Crear cuenta') + (c ? ' · contacto existente' : '');
@@ -412,6 +417,8 @@
       ' · ' +
       filtered.length +
       ' filas</h3>' +
+      '<p><strong>'+counts.ok+' filas válidas · '+counts.skip+' pendientes u omitidas</strong></p>'+
+      btn('issues','Descargar incidencias en Excel')+
       btn('reject', 'CSV de omitidas y pendientes') +
       (s.step === 3 ? btn('allnames', 'Aceptar separaciones de nombre y cargo') : '') +
       '<div class="scroll"><table><thead><tr><th>Fila</th><th>Cuenta · contacto</th><th>Destino</th><th>Acción</th></tr></thead><tbody>' +
@@ -437,7 +444,7 @@
       (s.page ? btn('prev', 'Anterior') : '') +
       (filtered.length > (s.page + 1) * 20 ? btn('next', 'Más filas') : '') +
       (s.step === 3
-        ? '<p>' + btn('back', 'Mapeo') + btn('class', 'Confirmar selección') + '</p>'
+        ? '<p>' + btn('back', 'Mapeo') + btn('class', 'Revisar filas válidas') + '</p>'
         : '<label>Solo para fichas nuevas ' +
           choices(
             'status',
@@ -447,11 +454,13 @@
             ],
             s.status,
           ) +
-          '</label><p>Sin oportunidades ni envíos. Las cuentas existentes conservan sus datos. Solo se añadirán contactos. Se omiten ' +
+          '</label>'+
+          (s.extended?'<label style="display:flex;align-items:center;gap:8px"><input style="width:18px;height:18px;min-height:18px" id="di-fill" type="checkbox" '+(s.fillBlank?'checked':'')+'>Completar campos vacíos de cuentas al añadir contactos</label><p>Solo web, país, región, provincia, municipio, dirección y sector de la ficha del proyecto. No se modifican contactos existentes.</p>':'<p>Modo compatible con la consulta 46. Para completar campos vacíos y comprobar coincidencias en el servidor se necesita el complemento 54.</p>')+
+          '<p>Sin oportunidades ni envíos. Se omiten ' +
           counts.skip +
           ' filas.</p>' +
           btn('review', 'Volver') +
-          (counts.ok ? btn('save', 'Importar ' + counts.ok + ' filas') : ''))
+          (counts.ok ? btn('save', 'Importar registros válidos (' + counts.ok + ')') : ''))
     );
   }
   function draw() {
@@ -471,7 +480,7 @@
       body =
         '<h3>Fila ' +
         item.row +
-        '</h3><div class="fields">' +
+        '</h3><p>'+esc(s.edit.msg)+'</p><div class="fields">' +
         fields
           .map(
             ([k, t]) =>
@@ -617,17 +626,24 @@
   async function action(a, i) {
     if (a === 'close') return dlg.close();
     if (a === 'csv') return csv([], 'Plantilla');
-    if (a === 'xlsx') {
+    if (a === 'xlsx'||a==='issues') {
       const book = new ExcelJS.Workbook(),
         sheet = book.addWorksheet('Directorio');
       sheet.columns = fields.map(([, header]) => ({ header, width: 24, style: { numFmt: '@' } }));
+      if(a==='issues'){
+        sheet.name='Incidencias';
+        sheet.columns=[{header:'Fila',width:10},{header:'Motivo',width:64},...fields.map(([,header])=>({header,width:24,style:{numFmt:'@'}}))];
+        for(const r of plan().list.filter(r=>r.tags.includes('skip')))
+          sheet.addRow([r.row,r.msg,...fields.map(([k])=>String(r.d[k]||''))]);
+        sheet.views=[{state:'frozen',ySplit:1}];
+      }
       const link = document.createElement('a');
       link.href = URL.createObjectURL(
         new Blob([await book.xlsx.writeBuffer()], {
           type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
       );
-      link.download = 'Plantilla.xlsx';
+      link.download = a==='issues'?'Incidencias.xlsx':'Plantilla.xlsx';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 3000);
       return;
@@ -687,6 +703,7 @@
     if (a === 'apply') {
       const item = s.edit.item;
       for (const [k] of fields) item.d[k] = val(k);
+      s.conflicts?.delete(item.row);
       item.choice = val('choice');
       item.approved = s.edit.confirmable || Boolean(item.choice);
       item.skip = false;
@@ -696,6 +713,21 @@
     if (a === 'allnames') s.items.forEach((x) => (x.split = false));
     if (a === 'review') s.step = 3;
     if (a === 'class') {
+      const current=s;
+      const {list,batch}=plan();
+      if(!batch.length)throw Error('No hay filas válidas. Revisa las incidencias.');
+      const result=await rpc('check',{p_payload:{project:s.id,batch:batch.map(({account,aid,rid})=>({account:{name:account.name},aid,rid}))}},true)
+        .catch(e=>{if(e.code==='PGRST202'||e.code==='42883')return null;throw e;});
+      if(!s||current!==s)return;
+      s.extended=Array.isArray(result?.conflicts);
+      if(s.extended&&result.conflicts.length){
+        const blockedGroups=new Set(result.conflicts.map(i=>batch[i]).filter(Boolean));
+        for(const r of list)if(blockedGroups.has(r.group))s.conflicts.add(r.row);
+        s.filter='review';s.page=0;draw();
+        dlg.querySelector('[role=alert]').textContent='Se han separado las cuentas en conflicto. Revisa las incidencias o continúa con las filas válidas.';
+        dlg.querySelector('[role=alert]').scrollIntoView();
+        return;
+      }
       s.step = 4;
       s.filter = 'ok';
       s.page = 0;
@@ -711,6 +743,7 @@
       );
     if (a === 'save') {
       const { counts, batch } = plan();
+      if(!directoryReady||error)throw Error('Actualiza el directorio antes de guardar.');
       if (
         !batch.length ||
         !confirm(
@@ -720,14 +753,15 @@
             s.project +
             ' como ' +
             (s.status ? 'CLIENTE ACTUAL' : 'prospecto') +
-            ' para las fichas nuevas?',
+            ' para las fichas nuevas?'+(s.extended&&s.fillBlank?' Se completarán los campos descriptivos vacíos de las cuentas existentes.':''),
         )
       )
         return;
       const result = await rpc('save', {
         p_id: s.batchId,
-        p_payload: { project: s.id, file: s.file, source: s.source, status: s.status, counts, batch },
-      });
+        p_payload: { project: s.id, file: s.file, source: s.source, status: s.status, counts, batch,
+          ...(s.extended?{fillBlank:Boolean(s.fillBlank)}:{}) },
+      },s.extended);
       if (!s) return;
       s.history = [result];
       s.step = 5;
@@ -740,7 +774,7 @@
         )
       )
         return;
-      await rpc('undo', { p_id: i });
+      await rpc('undo', { p_id: i },Boolean(s.history.find(h=>h.id===i)?.mixed54));
       await load();
       a = 'history';
     }
@@ -759,8 +793,17 @@
       await action(a, i);
     } catch (e) {
       if (!s) return;
+      if(a==='save'&&/Ya existe la cuenta|La cuenta ya tiene ficha|Ficha modificada|Cuenta bloqueada o modificada/.test(e.message)){
+        await load();
+        if(!s)return;
+        s.step=3;s.filter='all';s.page=0;
+        for(const x of s.items){x.approved=false;x.choice='';}
+        draw();
+      }
       const out = dlg.querySelector('[role=alert]');
-      out.textContent = e.code === 'PGRST202' ? 'Falta instalar la consulta 46.' : e.message;
+      out.textContent = e.code === 'PGRST202'
+        ? (s.extended||s.history?.some(h=>h.mixed54&&h.id===i)?'Revisa el complemento 54.':'Falta instalar la consulta 46.')
+        : e.message;
       out.scrollIntoView();
     } finally {
       dlg.removeAttribute('aria-busy');
@@ -781,6 +824,7 @@
           dlg.replaceChildren();
         });
         dlg.addEventListener('change', (e) => {
+          if(e.target.id==='di-fill')s.fillBlank=e.target.checked;
           if (!(e.target instanceof HTMLSelectElement)) return;
           if (e.target.id === 'di-sheet') run('sheet', e.target.value);
           if (e.target.id === 'di-status') s.status = e.target.value;
