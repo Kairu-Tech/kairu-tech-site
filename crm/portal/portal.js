@@ -102,7 +102,64 @@
   const key=String(n||'').trim().replace(/\s+/g,' ').toUpperCase();
   return key==='SATARA'?'SATARA SEGURIDAD':key;
  }
- function zPartners(deals,financial,book=null){
+ // Solo el propietario solicita esta comparación. Nunca se mezcla con la respuesta del cliente.
+ async function ownerRecords(){
+  if(!context?.owner)throw Error('Solo propietario');
+  const result=[],session=generation;
+  const keys=['country','sector','licenseStatus','users','endDate','renewalCloseDate','renewalAmount','accountRole','type','channelType','channelPartner','clientStatus','collaborationStatus','directoryAccountId','contacts','lastInteraction','stage','quoteStatus','closeDate','forecastCategory','sourcePartnerId','opportunityPurpose','amount','currency'];
+  const projection=['id','name','project_id','kind',...keys.map(k=>k+':data->'+k)].join(',');
+  for(let offset=0;;offset+=250){
+   const page=await crmConnection.request('crm_records?project_id=eq.zentynel&kind=in.(client,opportunity,license)&select='+encodeURIComponent(projection)+'&order=id&limit=250&offset='+offset);
+   if(session!==generation||!context?.owner||!Array.isArray(page))throw Error('Sesión o respuesta no válida');
+   for(const {id,name,kind,project_id,...data} of page){
+    if(project_id==='zentynel'&&id)result.push({id,name,kind,project:project_id,data});
+   }
+   if(page.length<250)return result;
+  }
+ }
+ function ownerBook(records){
+  const groups=new Map();
+  for(const {kind,id,name,data:d} of records){
+   if(kind!=='client')continue;
+   const partner=['Partner','Partner / distribuidor','Colaborador','Distribuidor','Proveedor'].includes(d.accountRole??d.type);
+   const label=partnerName(partner?name:['Partner','Partner / distribuidor','Distribuidor','Colaborador'].includes(d.channelType)?d.channelPartner:'');
+   if(!label)continue;
+   const g=groups.get(label)||{name:label,active:false,accounts:new Set(),customers:new Set(),contacts:new Set(),contacted:new Set()};
+   groups.set(label,g);
+   if(partner){g.active ||= d.collaborationStatus==='Colaborador activo';continue;}
+   const account=d.directoryAccountId||id;
+   g.accounts.add(account);
+   if(d.clientStatus==='Actual')g.customers.add(account);
+   if(/^\d{4}-\d{2}-\d{2}/.test(d.lastInteraction))g.contacted.add(account);
+   if(Array.isArray(d.contacts))d.contacts.forEach((c,i)=>{
+    if(c&&(c.directoryContactId||c.email||c.firstName||c.name||c.mobile||c.phone))
+     g.contacts.add(c.directoryContactId||String(c.email||'').trim().toLowerCase()||id+':'+i);
+   });
+  }
+  return [...groups.values()].map(g=>({name:g.name,active:g.active,accounts:g.accounts.size,customers:g.customers.size,contacts:g.contacts.size,contacted:g.contacted.size}));
+ }
+ let privateReport=null;
+ function reportSource(deals,clients){
+  if(!context?.owner)return '';
+  const own=privateReport!==null;
+  const note=own?'Vista privada del CRM · Solo para ti. No modifica lo compartido.':
+   'Vista del portal con tu sesión · '+clients.length+' cuentas y '+deals.length+' oportunidades. Cada destinatario tiene sus propios permisos.';
+  return '<section class="card"><strong>'+esc(note)+'</strong><p><button id="compare-crm" type="button">'+(own?'Volver al portal':'Consultar mi CRM en privado')+'</button> <a href="?manage=1">Revisar accesos</a></p><span id="compare-status" role="status"></span></section>';
+ }
+ document.addEventListener('click',async e=>{
+  if(e.target.id!=='compare-crm'||!context?.owner)return;
+  if(privateReport){privateReport=null;renderClient();return;}
+  const button=e.target;button.disabled=true;
+  $('compare-status').textContent='Consultando Zentynel…';
+  try{
+   const records=await ownerRecords();
+   if(!button.isConnected||!context?.owner)return;
+   privateReport=records;renderClient();
+  }catch(err){
+   if(button.isConnected){button.disabled=false;$('compare-status').textContent='No se pudo consultar el CRM. '+err.message;}
+  }
+ });
+ function zPartners(deals,financial,book=null,internal=false){
   const base=new Map((book||[]).map(b=>[partnerName(b.name),b]));
   const cards=[...base.values()].map(b=>{
    const ratio=b.accounts?(100*b.customers/b.accounts).toLocaleString('es-ES',{maximumFractionDigits:1})+' %':'—';
@@ -143,8 +200,8 @@
    return '<tr><th>'+esc(g.name)+'</th><td>'+g.n+'</td>'+(financial?
     '<td>'+(g.priced?value(g.total):'—')+(g.n?' ('+g.priced+'/'+g.n+')':'')+'</td><td>'+(full?value(g.probable):'—')+'</td><td>'+(full?value(g.possible):'—')+'</td>':'')+'</tr>';
   });
-  return (cards?'<h3>Cartera actual</h3><p>Fichas compartidas de Zentynel, sin filtro trimestral. Contactadas según la última interacción de la cuenta. Conversión = clientes actuales / cuentas aportadas.</p>'+cards:
-    '<p>'+(book?'Sin cuentas compartidas con distribuidor identificado.':'Cartera no disponible. Solo se muestran oportunidades compartidas.')+'</p>')+
+  return (cards?'<h3>Cartera actual</h3><p>'+(internal?'Cuentas del CRM':'Fichas compartidas')+' de Zentynel, sin filtro trimestral. Contactadas según la última interacción de la cuenta. Conversión = clientes actuales / cuentas aportadas.</p>'+cards:
+    '<p>'+(book?(internal?'Sin cuentas del CRM con distribuidor identificado.':'Sin cuentas compartidas con distribuidor identificado.'):'Cartera no disponible. Solo se muestran oportunidades compartidas.')+'</p>')+
    '<h3>Previsión por distribuidor · '+esc(quarterLabel(selectedQuarter))+'</h3><p>Abiertas con cierre previsto en el trimestre. Un cero indica que no hay operaciones visibles con esos criterios.</p>'+
    (rows.length?'<div class="scroll"><table><thead><tr><th>Distribuidor</th><th>Abiertas</th>'+(financial?'<th>Importe visible · '+esc(selectedCurrency)+'</th><th>Cierre previsto</th><th>En evaluación</th>':'')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>':'<p>Sin operaciones desglosables para este trimestre.</p>')+
    (financial?'<p class="sub">Las dos categorías son independientes y excluyen ventas ya ganadas. Si falta importe, moneda o categoría en alguna operación, se muestra — en la previsión de ese distribuidor.</p>':'')+
@@ -218,7 +275,8 @@
    (historyRows.length?historyTable(historyRows,financial):'<p>Aún no hay cortes personales.</p>'));
  }
  function zReport(panel,visible){
-  const own=visible.filter(r=>r.project==='zentynel');
+  const internal=context?.owner&&privateReport!==null&&['Clientes','Oportunidades','Distribuidores'].includes(zTab);
+  const own=internal?privateReport.map(r=>({...r,data:Object.fromEntries(Object.entries(r.data).filter(([k,v])=> (labels[k]||['channelType','opportunityPurpose','sourcePartnerId'].includes(k))&&v!=null&&(panel.financial||!['amount','currency','renewalAmount'].includes(k))))})):visible.filter(r=>r.project==='zentynel');
   const clients=own.filter(r=>r.kind==='client'),deals=own.filter(r=>r.kind==='opportunity');
   const finance=panel.financial===true;
   const tabs=[...zTabs.filter(t=>finance||t!=='Crecimiento'),...(plan27?['Estrategia 2027']:[]),'Histórico'];
@@ -234,10 +292,14 @@
   }
   if(zTab==='Oportunidades')body='<h3>Oportunidades compartidas</h3>'+(deals.length?zCounts(deals,'stage','Estado comercial')+list(deals):'<p>Sin fichas compartidas.</p>');
   if(zTab==='Clientes')body='<h3>Cuentas compartidas</h3>'+(clients.length?zCounts(clients,'country','País')+zCounts(clients,'sector','Sector')+list(clients):'<p>Sin fichas compartidas.</p>')+'<h3>Renovaciones compartidas</h3>'+list(own.filter(r=>r.kind==='license'));
-  if(zTab==='Distribuidores')body=zPartners(deals,finance,portfolio);
+  if(zTab==='Distribuidores')body=zPartners(deals,finance,internal?ownerBook(privateReport):portfolio,internal);
   if(zTab==='Crecimiento')body=potentialPanel(panel);
   if(zTab==='Estrategia 2027')body=strategyView(plan27,partnerCount);
   if(zTab==='Histórico')body=zHistory(finance);
+  if(['Clientes','Oportunidades','Distribuidores'].includes(zTab)){
+   if(internal)body=body.replaceAll(' compartidas</h3>',' del CRM</h3>').replaceAll('Sin fichas compartidas.','Sin fichas en el CRM.');
+   body=reportSource(deals,clients)+body;
+  }
   return '<section class="zt-report"><div class="zt-tabs">'+tabs.map(t=>'<button type="button" data-zt="'+t+'" aria-pressed="'+(t===zTab)+'">'+t+'</button>').join('')+'<button type="button" id="zt-print">Imprimir / PDF</button></div><div class="zt-content">'+body+'</div></section>';
  }
  async function readHistory(save){
@@ -272,6 +334,7 @@
   if(zTab==='Histórico'){readHistory(false);publication('list');}
  });
  function renderClient(){
+  if(!['Clientes','Oportunidades','Distribuidores'].includes(zTab)||filter&&filter!=='zentynel')privateReport=null;
   const visible=records.filter(r=>filter?r.project===filter:!archivedProjects.has(r.project)),panels=dashboards.filter(p=>filter?p.project===filter:!archivedProjects.has(p.project));
   const available=[...new Set([...dashboards.map(p=>p.project),...records.map(r=>r.project)])];
   applyReportBrand((panels.length>0||visible.length>0)&&[...panels,...visible].every(p=>p.project==='zentynel')||filter==='zentynel');
@@ -312,6 +375,20 @@
   const recipients=projectAdmin.access.filter(x=>x.enabled);
   const area=document.createElement('section');area.className='card';
   $('page').prepend(area);
+  const add=document.createElement('button');
+  add.type='button';add.id='add-emails';add.className='primary';add.textContent='＋ Añadir correos al informe';
+  add.onclick=()=>{
+   const form=$('project-access-form');
+   if(!form.elements.emails.value.trim()){
+    const current=recipients[Number($('rule-person')?.value)];
+    if(current)form.elements.project.value=current.project;
+    form.elements.financial.checked=false;
+    summaryPreview();
+   }
+   form.scrollIntoView({block:'start'});
+   form.elements.emails.focus({preventScroll:true});
+  };
+  if($('project-access-form'))area.before(add);
   area.innerHTML='<h2>Preparar el informe del cliente</h2>'+(!setup?'<p>La automatización requiere la consulta 47. Los permisos actuales se mantienen.</p>':'')+
     (recipients.length?'<label>Acceso activo<select id="rule-person">'+recipients.map((x,i)=>'<option value="'+i+'">'+esc(x.email+' · '+x.project)+'</option>').join('')+'</select></label><div id="rule-config"></div><div id="rule-preview"></div>':'Primero comparte el resumen del proyecto.');
   if(!recipients.length)return;
@@ -327,11 +404,16 @@
    const keys=['country','sector','stage','closeDate','quoteStatus','licenseStatus','users','endDate','renewalCloseDate',...(a.project==='zentynel'?['channelPartner','forecastCategory']:[]),...(a.financial?['amount','currency','renewalAmount']:[])];
    const input=k=>'<label><input type="checkbox" value="'+k+'" '+(rule?.fields.includes(k)?'checked':'')+'> '+esc(labels[k])+'</label>';
    config.innerHTML='<h3>Fichas actuales y futuras</h3><p>Revisa las excepciones antes de guardar. Los campos seleccionados se compartirán al guardar y al actualizar el portal como propietario. Incluye nombres, proyectos, tipos y fechas de actualización. Las excepciones individuales tienen prioridad. Comprueba los nombres antes de autorizar.</p><div class="fields">'+keys.map(input).join('')+'</div>'+
-    (a.project==='zentynel'?'<label><input id="allow-plan" type="checkbox" '+(rule?.strategy?'checked':'')+'> Mostrar Estrategia 2027, incluido el caso de México</label>':'')+
+    (a.project==='zentynel'?'<label><input id="allow-plan" type="checkbox" '+(rule?.strategy?'checked':'')+'> Mostrar plan estratégico 2027 (incluye el caso de México)</label>':'')+
     (setup?'<button type="button" id="rule-draft">Guardar borrador</button> <button type="button" id="rule-reset">Descartar borrador</button> <button type="button" id="rule-save">Autorizar y compartir</button> '+(rule?'<button id="rule-stop">Retirar automatización y sus accesos</button>':''):'');
    config.insertAdjacentHTML('beforeend','<p class="sub">El borrador solo se guarda en esta pestaña hasta cerrar la sesión. Autorizar y compartir cambia los permisos del destinatario.</p><p id="rule-status" role="status"></p>');
    const status=$('rule-status');
    const chosen=()=>[...config.querySelectorAll('input:checked:not(#allow-plan)')].map(x=>x.value);
+   let previewRecords=null;
+   const allowedBook=a.project==='zentynel'&&partnerAccess?.includes(a.email.toLowerCase());
+   if(allowedBook)ownerRecords().then(rows=>{
+    if(status.isConnected){previewRecords=rows;show();}
+   }).catch(()=>{if(status.isConnected){previewRecords=false;show();}});
    function show(){
     const visible=[],issues=[];
     for(const doc of admin.records.filter(d=>d.project===a.project&&kinds[d.kind])){
@@ -345,10 +427,22 @@
      if(manual?!grant.enabled:!fields.length)continue;
      visible.push({...doc,data:Object.fromEntries(fields.filter(k=>labels[k]).map(k=>[k,d[k]]))});
     }
+    const proposed=new Set(visible.filter(r=>r.kind==='client').map(r=>r.id));
+    const clientIds=new Set(admin.records.filter(r=>r.kind==='client'&&r.project===a.project).map(r=>r.id));
+    const actual=admin.shares.filter(x=>same(x)&&x.enabled&&clientIds.has(x.recordId)).length;
+    const book=Array.isArray(previewRecords)?ownerBook(previewRecords.filter(r=>proposed.has(r.id))):null;
+    const sharedIds=new Set(admin.shares.filter(x=>same(x)&&x.enabled).map(x=>x.recordId));
+    const details=['opportunity','license'].map(kind=>{
+     const count=admin.records.filter(d=>d.project===a.project&&d.kind===kind&&sharedIds.has(d.id)).length;
+     const proposedCount=visible.filter(d=>d.kind===kind).length;
+     return (kind==='license'?'Licencias':'Oportunidades')+' · '+count+' compartidas · '+proposedCount+' en la propuesta';
+    });
+    const diagnostic='<p>'+details.join('<br>')+'</p><p><strong>Cuentas ya compartidas · '+actual+' · Cuentas en la propuesta · '+proposed.size+'</strong></p><p>'+
+     (!partnerAccess?'No se pudo comprobar el permiso de cartera.':!allowedBook?'Cartera sin autorizar para este destinatario.':!proposed.size?'La cartera está autorizada pero faltan cuentas en la propuesta. Revisa País o Sector y las excepciones individuales antes de compartir.':previewRecords===false?'No se pudo comprobar la cartera del CRM.':!book?'Calculando cartera…':'Cartera estimada según las cuentas de la propuesta.')+'</p>';
     const panel=dashboards.find(x=>x.project===a.project);
     $('rule-preview').innerHTML='<details><summary>Solo para ti · '+issues.length+' fichas con datos por revisar</summary><ul>'+issues.join('')+'</ul></details><h3>Vista previa para '+esc(a.email)+'</h3><p>Selección propuesta y permisos individuales existentes. Verifica los datos visibles antes de guardar. El histórico personal queda fuera.</p>'+
       (panel?dashboard(panel,a.financial,true):'')+($('allow-plan')?.checked&&setup?.plan?strategyView(setup.plan,partnerCount):'')+
-      (a.project==='zentynel'?zPartners(visible.filter(x=>x.kind==='opportunity'),a.financial):'')+
+      (a.project==='zentynel'?diagnostic+zPartners(visible.filter(x=>x.kind==='opportunity'),a.financial,book):'')+
       '<h3>'+visible.length+' fichas visibles</h3>'+visible.map(card).join('');
    }
    if(a.project==='zentynel'){
@@ -473,6 +567,7 @@
    partnerAccess=managing&&Array.isArray(partnerResult?.emails)?partnerResult.emails:null;
    portfolio=!managing&&Array.isArray(partnerResult?.portfolio)?partnerResult.portfolio:null;
    nextForecast=upcoming;
+   if(accessChanged||!nextContext.owner||managing)privateReport=null;
    context=nextContext;archivedProjects=new Set((projectState?.projects||[]).filter(p=>['Finalizado','No contratado'].includes(p.status)).map(p=>p.id));potentials=Array.isArray(potentialResult)?potentialResult:[];dashboards=summary;projectAdmin=access;forecasts=forecastResult.data;forecastError=forecastResult.error;
    $('portal-nav').innerHTML='<a href="./">Resumen</a>'+(context.owner?'<a href="?manage=1">Gestionar accesos</a><a href="../">Mi CRM</a>':'');
    if(managing){admin=data;renderAdmin();if(warning)$('page').insertAdjacentHTML('afterbegin','<p role="alert">Sin sincronización automática. '+esc(warning)+'</p>');}
@@ -488,7 +583,7 @@
   }finally{busy=false;if(ticket===generation&&requestedQuarter!==selectedQuarter&&crmConnection.isSignedIn())load();}
  }
  addEventListener('crm-ready',()=>load(true));
- addEventListener('crm-locked',()=>{generation++;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
+ addEventListener('crm-locked',()=>{generation++;privateReport=null;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
  $('portal-refresh').addEventListener('click',()=>load(true));
  $('portal-logout').addEventListener('click',()=>crmConnection.logout());
  document.addEventListener('change',e=>{
