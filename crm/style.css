@@ -650,3 +650,5 @@ button.prospect-metric[aria-pressed="true"] { border-color:var(--due-ink); box-s
 #choose-people-dialog input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#056568}
 #choose-people-dialog small{display:block;color:#365b62;margin-top:4px}
 #choose-people-dialog button{min-height:44px}
+
+.dot.sensoneo{background:#00877f}

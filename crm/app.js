@@ -14,8 +14,8 @@ const prospectStatuses=['Sin contactar','Contactado · sin respuesta','En conver
 const emailCampaignStatuses=['Pendiente de revisar','Apto para campaña','No enviar / Baja'];
 let directoryState={accounts:[],contacts:[],links:[]},directoryReady=false;
 let relationshipFilters={},relationshipSort='next',relationshipEdit=null;
-const projects=['Zentynel','Flowity','Metadology','Winessense','FROAM'];
-const colors=['zentynel','flowity','metadology','winessense','froam'];
+const projects=['Zentynel','Flowity','Metadology','Winessense','FROAM','Sensoneo'];
+const colors=['zentynel','flowity','metadology','winessense','froam','sensoneo'];
 const stages=['Prospección','Contacto inicial','Cualificación','Reunión / demo','Propuesta','Negociación','Cierre ganado','Cierre perdido','Renovación','Seguimiento','En pausa'];
 const channelTypes=['Venta directa','Partner / distribuidor'];
 const accountRoles=['Cliente final','Partner / distribuidor','Proveedor','Por clasificar'];
@@ -120,7 +120,7 @@ const isRetail=d=>String(d.sector||'').trim().toLowerCase()==='retail';
 const departmentOptions=['Policía Local','Policía Nacional','Guardia Civil','Bomberos','Protección Civil','Emergencias','Agentes medioambientales','Servicios municipales','Administración','Compras','Todo el Ayuntamiento'];
 const locationFields=[['municipalityCode','Municipio de España','municipality'],['municipality','Municipio'],['province','Provincia'],['autonomousCommunity','Comunidad autónoma']];
 const paymentFields=[['paymentStatus','Estado de cobro',['Por confirmar','Pendiente de pago','Pagado']],['paymentDate','Fecha de cobro','date'],['invoiceReference','Referencia de factura'],['payer','Pagador']];
-const offeringsByProject={Zentynel:['Licencia inicial','Piloto','Ampliación de usuarios','Incorporación de otro departamento','Renovación','Servicio adicional'],Flowity:['Piloto','Monitorización de carreteras','Monitorización de redes de agua','Ampliación del servicio','Renovación','Otro servicio'],Metadology:['Diagnóstico inicial','Piloto','Proyecto de implantación','Ampliación del servicio','Renovación','Otro servicio']};
+const offeringsByProject={Sensoneo:['Piloto','Implantación','Ampliación del servicio','Renovación','Otro servicio'],Zentynel:['Licencia inicial','Piloto','Ampliación de usuarios','Incorporación de otro departamento','Renovación','Servicio adicional'],Flowity:['Piloto','Monitorización de carreteras','Monitorización de redes de agua','Ampliación del servicio','Renovación','Otro servicio'],Metadology:['Diagnóstico inicial','Piloto','Proyecto de implantación','Ampliación del servicio','Renovación','Otro servicio']};
 const growthFields=[['potentialCoveredUsers','Usuarios totales cubiertos tras esta venta','users'],['growthUsers','Usuarios adicionales posibles','calculated'],['growthAnnual','Ampliación potencial anual (€ sin IVA)','calculated']];
 const potentialFields=[['potentialUsers','Usuarios potenciales','users'],['potentialAnnual','Potencial anual recurrente (€ sin IVA)','calculated'],['potentialFirstYear','Potencial del primer año (€ sin IVA)','calculated'],['potentialTariffVersion','Versión de tarifa aplicada','calculated'],['potentialBasis','Detalle del cálculo','calculatedText']];
 const forecastLabels={'Probable':'Cierre previsto','Posible':'En evaluación','Fuera de previsión':'Sin fecha de decisión','Confirmada':'Venta confirmada'};
@@ -181,7 +181,7 @@ function opts(list,current,placeholder='') {
   const options=list.map(x=>Array.isArray(x)?x:[x,x]);
   return (placeholder?'<option value="">'+esc(placeholder)+'</option>':'')+options.map(([v,l])=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(l)+'</option>').join('');
 }
-const projectIds={Zentynel:'zentynel',Flowity:'flowity',Metadology:'metadology',Winessense:'winessense',FROAM:'froam'};
+const projectIds={Zentynel:'zentynel',Flowity:'flowity',Metadology:'metadology',Winessense:'winessense',FROAM:'froam',Sensoneo:'sensoneo'};
 const froamRegistered=()=>lifecycle.projects.some(p=>p.id==='froam'&&p.name==='FROAM');
 const contactProjectName=id=>projects.find(p=>projectIds[p]===id)||'';
 function contactProjectOptions(current=''){
@@ -3070,7 +3070,7 @@ function exportDirectoryContacts(){
  if(!directoryReady)return;const visible=directorySelection(),selected=visible.filter(r=>selectedDirectoryContacts.has(r.directoryContactId));if(!visible.length){toast('No hay contactos en esta vista.');return;}
  directoryExportContext={visible:visible.map(r=>r.directoryContactId),selected:selected.map(r=>r.directoryContactId),saving:false,pauses:null,project:null};
  let dialog=$('contact-export-dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='contact-export-dialog';dialog.addEventListener('cancel',e=>{if(directoryExportContext?.saving)e.preventDefault();else directoryExportContext=null;});document.body.append(dialog);}
- dialog.innerHTML='<h2>Exportar contactos</h2><form id="contact-export-form"><div class="fields"><label>Qué contactos<select name="scope"><option value="selected"'+(!selected.length?' disabled':' selected')+'>Seleccionados ('+selected.length+')</option><option value="filtered"'+(!selected.length?' selected':'')+'>Todos los resultados filtrados ('+visible.length+')</option></select></label><label>Finalidad<select name="purpose"><option value="work">Listado de trabajo</option><option value="campaign">Campaña de email</option></select></label></div><fieldset class="contact-export-fields"><legend>Qué datos incluir</legend>'+contactExportFields.map(([key,label])=>'<label><input type="checkbox" name="columns" value="'+key+'"'+(['firstName','lastName','email','account','country',...(directoryFilters.project==='froam'?['froamTeam','froamTeamCountry','froamSport']:[])].includes(key)?' checked':'')+'> '+esc(key==='country'&&directoryFilters.project==='froam'?'País de la peña':label)+'</label>').join('')+'</fieldset><div class="export-work-options"><label><input type="checkbox" name="deduplicate"> Un registro por email</label><label><input type="checkbox" name="includeBlocked"> Incluir «No contactar» y bajas · solo listado interno</label></div><div class="csv-campaign-options" hidden><label>Proyecto de la campaña<select name="campaignProject">'+opts(contactProjectOptions(),directoryFilters.project||'', 'Elegir proyecto')+'</select></label><label class="csv-campaign-name">Nombre de la campaña<input name="campaignName" maxlength="120" placeholder="Ej. FROAM · Peñas de España"></label><p class="sub">Se guarda la fecha de exportación. El envío se registra después, en Campañas guardadas.</p></div><p id="contact-export-rules" class="sub"></p><p id="contact-export-summary" role="status"></p><p id="contact-export-error" class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Descargar CSV</button>'+button('contact-export-close','Cancelar')+'</div></form>';
+ dialog.innerHTML='<h2>Exportar contactos</h2><form id="contact-export-form"><div class="fields"><label>Qué contactos<select name="scope"><option value="selected"'+(!selected.length?' disabled':' selected')+'>Seleccionados ('+selected.length+')</option><option value="filtered"'+(!selected.length?' selected':'')+'>Todos los resultados filtrados ('+visible.length+')</option></select></label><label>Finalidad<select name="purpose"><option value="work">Listado de trabajo</option><option value="campaign">Campaña de email</option></select></label></div><fieldset class="contact-export-fields"><legend>Qué datos incluir</legend>'+contactExportFields.map(([key,label])=>'<label><input type="checkbox" name="columns" value="'+key+'"'+(['firstName','lastName','email','account','country',...(directoryFilters.project==='froam'?['froamTeam','froamTeamCountry','froamSport']:[])].includes(key)?' checked':'')+'> '+esc(key==='country'&&directoryFilters.project==='froam'?'País de la peña':label)+'</label>').join('')+'</fieldset><div class="export-work-options"><label><input type="checkbox" name="deduplicate"> Un registro por email</label><label><input type="checkbox" name="includeBlocked"> Incluir «No contactar» y bajas · solo listado interno</label></div><div class="csv-campaign-options" hidden><label>Proyecto de la campaña<select name="campaignProject">'+opts(contactProjectOptions(),directoryFilters.project||'', 'Elegir proyecto')+'</select></label><label class="csv-campaign-name">Nombre de la campaña<input name="campaignName" maxlength="120" placeholder="Ej. FROAM · Peñas de España"></label><label>Tipo de campaña<select name="strategy59">'+opts(campaignKinds59,'','Sin clasificar')+'</select></label><p class="sub">Se guarda la fecha de exportación. El envío se registra después, en Campañas guardadas.</p></div><p id="contact-export-rules" class="sub"></p><p id="contact-export-summary" role="status"></p><p id="contact-export-error" class="error" role="alert"></p><div class="chips"><button type="submit" class="primary">Descargar CSV</button>'+button('contact-export-close','Cancelar')+'</div></form>';
  updateContactExportDialog();dialog.showModal();
 }
 
@@ -3178,7 +3178,7 @@ document.addEventListener('submit',async e=>{
  const state=directoryExportContext,f=e.target;if(!state||state.saving||!crmConnection.isSignedIn?.())return;
  const opts=readContactExportOptions(),plan=buildContactExport(opts),error=$('contact-export-error');
  if(!plan.people.length||!plan.columns.length){error.textContent='Selecciona al menos un campo y contactos exportables.';return;}
- const save=opts.purpose==='campaign',project=f.elements.campaignProject.value;
+ let kindFailed=false;const save=opts.purpose==='campaign',project=f.elements.campaignProject.value;
  if(save&&plan.people.length>2000){error.textContent='Selecciona como máximo 2000 contactos por campaña.';return;}
  if(save&&(!project||state.project!==project||!state.pauses)){error.textContent='Elige el proyecto y espera a que se comprueben las pausas.';return;}
  state.saving=true;error.textContent='';const submit=f.querySelector('[type=submit]');submit.disabled=true;
@@ -3192,15 +3192,81 @@ document.addEventListener('submit',async e=>{
    if(state.signature!==signature){state.signature=signature;state.campaignId=crypto.randomUUID();}
    const exportRecord=await csvCampaignRequest({p_action:'save_export',p_id:state.campaignId,p_name:name,p_recipients:recipients,p_project:project});
    if(!exportRecord?.exported_at)throw Error('No se pudo confirmar la fecha de exportación.');
+   if(f.elements.strategy59.value)try{await replyRequest59({p_action:'kind',p_id:state.campaignId,p_value:f.elements.strategy59.value});}catch{kindFailed=true;}
   }
   if(directoryExportContext!==state||!crmConnection.isSignedIn?.())return;
   downloadContactsCsv(plan.csv,'KairuTech_contactos_'+today()+'.csv');
   $('contact-export-dialog').close();directoryExportContext=null;
-  toast(save?'Exportación registrada · envío pendiente':plan.people.length+' contactos exportados.');
+  toast(kindFailed?'CSV guardado. Revisa el tipo en Campañas guardadas y la consulta 59.':save?'Exportación registrada · envío pendiente':plan.people.length+' contactos exportados.');
   if(save)try{await load();}catch{toast('Exportación registrada. Actualiza el CRM para ver la fecha en las fichas.');}
  }catch(err){if(error.isConnected)error.textContent=err.message;}
  finally{state.saving=false;if(f.isConnected&&directoryExportContext===state)updateContactExportDialog();}
 });
+const campaignKinds59=[['free','Promoción de licencia gratuita'],['new','Captación de nuevos clientes'],['expand','Ampliación de usuarios'],['partner','Captación de distribuidores'],['other','Otras acciones comerciales']];
+const replyStates59=[['pending','Sin respuesta'],['positive','Interesada'],['active','Activada'],['negative','Rechazada']];
+const response60=state=>state==='accepted'?'positive':state==='paid'?'active':state||'pending';
+function replyRequest59(args){
+ return crmConnection.request('rpc/kt_campaign59',{method:'POST',body:JSON.stringify(args)});
+}
+addEventListener('crm-locked',()=>$('csv-campaign-dialog')?.remove());
+async function mountReplies59(box,c){
+ const request=args=>replyRequest59({...args,p_id:c.id});
+ let data;
+ try{data=await request({p_action:'detail'});if(!data?.replies)throw Error('Datos no disponibles');}
+ catch(e){box.textContent='Respuestas no disponibles. Revisa la consulta 59. '+e.message;return;}
+ if(!box.isConnected||!crmConnection.isSignedIn())return;
+ const config=data.config||{},replies=data.replies;
+ const people=c.people.filter(r=>r.emails>0);
+ box.innerHTML='<form class="kind59"><label>Tipo de campaña<select name="kind">'+opts(campaignKinds59,config.kind,'Sin clasificar')+'</select></label>'+
+ '<label class="publish59"><input name="share" type="checkbox" '+(config.shared?'checked':'')+'> Compartir cifras agrupadas de esta campaña con todos los destinatarios del resumen de Zentynel, incluidas las próximas respuestas. Sin nombres ni correos.</label>'+
+ '<button type="submit">Guardar tipo y visibilidad</button><small role="status"></small></form>'+
+ '<details><summary>Respuestas · '+people.length+' contactos con envío confirmado</summary>'+
+ (people.length?'<form class="reply59"><label>Buscar contacto<input type="search" name="query" placeholder="Nombre, cuenta o email"></label><label>Contacto<select name="person" required></select></label>'+
+ '<label>Respuesta<select name="answer">'+opts(replyStates59,'pending')+'</select></label><label>Usuarios ofrecidos a la cuenta<input name="seats" type="number" min="1" max="10000000" step="1" placeholder="Sin dato"></label><small class="estimate59"></small>'+
+ '<button type="submit" class="primary">Guardar respuesta</button><small role="status"></small></form><p class="sub">Interesada incluye la aceptación. Activada indica que la licencia ya está habilitada. No registra envíos ni cambia la pausa o el permiso de contacto. Si la persona solicita la baja, marca también «No contactar» en su ficha.</p>':'<p>Sin envíos confirmados por contacto. Descargar el CSV no confirma el envío.</p>')+'</details>';
+ const kind=box.querySelector('.kind59'),form=box.querySelector('.reply59');
+ function syncShare(){kind.querySelector('.publish59').hidden=c.project_id!=='zentynel'||kind.elements.kind.value!=='free';}
+ kind.onchange=syncShare;syncShare();
+ function save(f,build){
+  f.onsubmit=async e=>{
+   e.preventDefault();
+   const msg=f.querySelector('[role=status]'),params=build();
+   if(!params||f.hasAttribute('aria-busy'))return;
+   if(params.p_shared&&!config.shared&&!confirm('¿Compartir las cifras de esta campaña con todos los destinatarios del resumen de Zentynel?'))return;
+   f.setAttribute('aria-busy','true');msg.textContent='Guardando…';
+   const controls=[...f.elements];controls.forEach(x=>x.disabled=true);
+   try{
+    const out=await request(params);
+    if(!out?.revision)throw Error('No se pudo verificar el cambio.');
+    if(params.p_action==='kind'){
+     Object.assign(config,{revision:out.revision,shared:params.p_shared});kind.elements.share.checked=config.shared;
+     msg.textContent='Tipo y visibilidad guardados.';
+    }else{
+     replies[params.p_contact]={state:params.p_value,seats:params.p_seats,revision:out.revision};
+     fill(params.p_contact);msg.textContent='Respuesta guardada.';
+    }
+   }catch(err){msg.textContent=err.message;}
+   finally{f.removeAttribute('aria-busy');controls.forEach(x=>x.disabled=false);}
+  };
+ }
+ save(kind,()=>({p_action:'kind',p_value:kind.elements.kind.value,p_shared:!kind.querySelector('.publish59').hidden&&kind.elements.share.checked,p_revision:config.revision||0}));
+ if(!form)return;
+ const {person,query,answer,seats}=form.elements;
+ function fill(selected=''){
+  const q=normalizeMunicipality(query.value);
+  const items=people.map(r=>[r.id,[r.name,r.account,r.email].filter(Boolean).join(' · ')+' · '+(replyStates59.find(([v])=>v===response60(replies[r.id]?.state))?.[1]||'')]).filter(([,label])=>normalizeMunicipality(label).includes(q));
+  person.innerHTML=opts(items,selected,items.length?'Selecciona un contacto':'Sin coincidencias');refresh();
+ }
+ function refresh(){
+  const item=replies[person.value];answer.value=response60(item?.state);seats.value=item?.seats??'';
+  form.querySelector('[role=status]').textContent='';
+  const aid=directoryState.contacts.find(r=>r.id===person.value)?.account_id;
+  const matches=aid?entries('client').map(x=>x.data).filter(d=>projectIds[d.project]===c.project_id&&sourceCompany(d)===aid&&Number(d.potentialUsers)>0):[];
+  form.querySelector('.estimate59').textContent=matches.length===1?'Potencial de la cuenta en este proyecto · '+matches[0].potentialUsers+' usuarios. Indica solo los ofrecidos.':'Si no conoces el número, déjalo vacío.';
+ }
+ query.oninput=()=>fill();person.onchange=refresh;fill();
+ save(form,()=>({p_action:'reply',p_contact:person.value,p_value:replies[person.value]&&response60(replies[person.value].state)===answer.value?replies[person.value].state:answer.value,p_seats:seats.value?Number(seats.value):null,p_revision:replies[person.value]?.revision||0}));
+}
 function csvCampaignDialog(){
  let dialog=$('csv-campaign-dialog');
  if(!dialog){
@@ -3261,6 +3327,7 @@ async function showCsvCampaign(id,notice=''){
   const eligible=c.people.filter(r=>!r.reason).length;
   d.innerHTML=csvCampaignHead('Campaña',true)+title+stats+
    (notice?'<p role="status">'+esc(notice)+'</p>':'')+
+   '<section id="replies59">Cargando respuestas…</section>'+
    '<form id="csv-campaign-confirm" data-id="'+esc(c.id)+'"><p class="sub">Elige a quién vas a escribir para preparar otro CSV, o a quién ya escribiste para registrar una tanda. El CRM no envía correos.</p>'+
    '<div class="chips"><button type="button" data-csv="all"'+(eligible?'':' disabled')+'>Seleccionar aptos</button><button type="button" data-csv="none"'+(eligible?'':' disabled')+'>Quitar selección</button></div>'+
    '<div class="csv-campaign-list" role="group" aria-label="Destinatarios">'+
@@ -3273,7 +3340,7 @@ async function showCsvCampaign(id,notice=''){
    '<div class="fields"><label>Fecha real del envío<input required type="date" name="date" max="'+today()+'" value="'+today()+'"></label><label>Próximo contacto · opcional<input type="date" name="followUp" min="'+today()+'"></label></div>'+
    '<p class="sub">Tras cuatro correos en esta campaña, la persona queda en pausa durante tres meses para todo este proyecto.</p><p class="error" role="alert"></p>'+
    '<button type="submit" class="primary" disabled>Registrar tanda</button></form>';
-  refreshCsvCampaignCount(d);
+  refreshCsvCampaignCount(d);mountReplies59(d.querySelector("#replies59"),c);
  }catch(e){if(d.open&&d.firstElementChild===initial)d.innerHTML=csvCampaignHead('Campaña',true)+'<p class="error" role="alert">'+esc(e.message)+'</p>';}
 }
 function csvCampaignSelected(f){return [...f.querySelectorAll('input[name=recipient]:checked:not(:disabled)')].map(i=>i.value);}

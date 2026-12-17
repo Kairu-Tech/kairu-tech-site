@@ -20,3 +20,10 @@
 .froam-contact-fields .fields{padding:0}
 .froam-contact-fields a{display:inline-block;margin-top:.65rem}
 .froam-contact-fields a[hidden]{display:none}
+#replies59{background:#edf6f3;border-radius:12px;padding:14px;margin:12px 0}
+#replies59 form,#replies59 label:not([hidden]){display:grid;gap:6px;min-width:0}
+#replies59 form{gap:10px}
+#replies59 select{width:100%;min-width:0}
+#replies59 .publish59:not([hidden]){grid-template-columns:auto 1fr;align-items:start;font-size:.86rem}
+#replies59 input[type=checkbox]{width:auto;margin:4px}
+#replies59 summary{cursor:pointer;font-weight:700;padding:8px 0}
