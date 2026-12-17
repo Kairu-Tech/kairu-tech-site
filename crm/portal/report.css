@@ -110,3 +110,32 @@ body[data-portal] label > input[type="checkbox"] {
 @media print{.period57{position:static;color:#073f46;background:white}.period57 div:first-child{background:white}.period57 small{color:inherit}}
 .channel57 .split57{display:grid;gap:3px;margin:9px 0;font-weight:400}
 .channel57 .split57 span{background:#e6f4f1;color:#075952;padding:4px 8px;border-radius:6px;overflow-wrap:anywhere}
+.promo59{margin:14px 0;padding:16px;background:#fff;border:1px solid #d5e5e2;border-radius:14px}
+.promo59 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.promo59 select{width:auto}
+.promo59 summary{cursor:pointer}
+.promo59 details label{display:flex;align-items:center;gap:8px;margin:6px}
+.promo59 input[type=checkbox]{width:auto;margin:0}
+.grid59{display:grid;grid-template-columns:24% 40% 14% 22%;align-items:center;padding:5px 0;text-align:right;font-size:.94rem}
+.grid59 span{text-align:left}
+.grid59 meter{width:100%;height:22px}
+.grid59 meter::-webkit-meter-optimum-value{background:#68b5ad}
+.grid59.positive{font-weight:bold;color:#08695f}
+.grid59.positive meter::-webkit-meter-optimum-value{background:#08695f}
+.grid59.negative meter::-webkit-meter-optimum-value{background:#cab498}
+@media(max-width:600px){.grid59{grid-template-columns:32% 20% 20% 28%;font-size:.8rem}.promo59{padding:9px}}
+.compact59{display:flex;gap:14px;flex-wrap:wrap}
+.compact59 article{flex:1 1 270px;background:white;border:1px solid #d5e5e2;border-radius:14px;padding:16px;min-width:0}
+.compact59 article:not(:last-child){flex:1.55 1 340px}
+.compact59 h3,.promo59 h3{margin:0 0 10px}
+.compact59 small{color:#08796f}
+.compact59 small span{color:#407b71}
+.compact59 .q59,.compact59 .stat59{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border:0;border-bottom:1px solid #e1efec;background:white;color:#073f46;width:100%;font-size:.92rem;border-radius:0}
+.compact59 .q59 svg{flex:1;min-width:0;height:15px;border-radius:4px;background:#edf3f2}
+.compact59 .q59 b:last-child{min-width:6em;text-align:right}
+.compact59 button.stat59:hover{background:#edf6f3}
+
+.grid59.pending meter::-webkit-meter-optimum-value{background:#adc2c8}
+.grid59.active meter::-webkit-meter-optimum-value{background:#357bb7}
+.grid59.negative meter::-webkit-meter-optimum-value{background:#bb5460}
+.paid60{margin:12px 0;padding:10px 12px;border-radius:10px;background:#eef5f8}

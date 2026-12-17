@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id);
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const labels={channelPartner:'Distribuidor',forecastCategory:'Categoría de previsión',stage:'Estado comercial',licenseStatus:'Estado de renovación',endDate:'Vencimiento',renewalNotice:'Aviso de renovación',renewalAmount:'Importe de renovación sin IVA',renewalCloseDate:'Cierre de renovación',amount:'Importe sin IVA',currency:'Moneda',closeDate:'Fecha de cierre',quoteStatus:'Estado del presupuesto',quoteReference:'Referencia del presupuesto',quoteDate:'Envío del presupuesto',next:'Próxima acción',nextDate:'Fecha de seguimiento',need:'Necesidad detectada',proposal:'Propuesta de valor',country:'País',sector:'Sector',users:'Usuarios contratados'};
- const projects={zentynel:'Zentynel',flowity:'Flowity',metadology:'Metadology',winessense:'Winessense'};
+ const projects={zentynel:'Zentynel',flowity:'Flowity',metadology:'Metadology',winessense:'Winessense',sensoneo:'Sensoneo'};
  const kinds={opportunity:'Oportunidad',client:'Cliente',license:'Licencia'};
  const dateNow=new Date(),localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(dateNow);
  let selectedQuarter=localToday.slice(0,4)+'-T'+Math.ceil(Number(localToday.slice(5,7))/3),selectedCurrency='EUR';
@@ -169,7 +169,7 @@
   plan27=tools?.rules?.some(r=>same(r)&&r.project==='zentynel'&&r.strategy===true)?tools.plan:null;
   const panel=dashboards.find(x=>x.project==='zentynel');
   const finance=person.financial===true&&panel?.financial===true;
-  const currencies=[...new Set(['EUR',...(panel?.amounts||[]).map(x=>x.currency),...visible.map(r=>r.data.currency)].filter(c=>/^[A-Z]{3}$/.test(c)))];
+  const currencies=[...new Set(['EUR',...annualCurrencies(),...(panel?.amounts||[]).map(x=>x.currency),...visible.map(r=>r.data.currency)].filter(c=>/^[A-Z]{3}$/.test(c)))];
   if(!currencies.includes(selectedCurrency))selectedCurrency='EUR';
   const options='<div class="portal-selectors"><label>Trimestre<select id="portal-quarter">'+quarterOptions()+'</select></label>'+(finance?'<label>Moneda<select id="portal-currency">'+currencies.map(c=>'<option '+(c===selectedCurrency?'selected':'')+'>'+c+'</option>').join('')+'</select></label>':'')+'</div>';
   $('page').innerHTML=selector+options+(panel?zReport({...panel,financial:finance},visible):'<p>Resumen no disponible.</p>');
@@ -228,17 +228,31 @@
    (unnamed||undated?'<p>Sin distribuidor visible · '+unnamed+' · Sin fecha válida · '+undated+'</p>':'')+'</details></section>';
  }
  let annualPeriods=[];
+ function annualCurrencies(){
+  return annualPeriods.flatMap(f=>Array.isArray(f?.currencies)?f.currencies.map(c=>c?.currency):[]);
+ }
  function periodStrip(){
   const year=selectedQuarter.slice(0,4),q=selectedQuarter.slice(-2);
-  const values=annualPeriods.map(f=>f?.currencies?.find(c=>c.currency===selectedCurrency));
+  const valid=n=>(typeof n==='number'||typeof n==='string'&&n.trim()!=='')&&Number.isFinite(Number(n));
+  const pending=f=>Number(f?.missingCount)>0||Number(f?.undatedCount)>0;
+  const values=annualPeriods.map(f=>{
+   if(!Array.isArray(f?.currencies))return null;
+   const entry=f.currencies.find(c=>c?.currency===selectedCurrency);
+   if(entry)return entry;
+   // Una respuesta válida sin movimientos en esta moneda es distinta de un fallo de lectura.
+   if(!pending(f)&&f.currencies.every(c=>/^[A-Z]{3}$/.test(c?.currency)))return {won:0,base:0,optimistic:0};
+   return null;
+  });
   const current=values[Number(q[1])-1];
-  const valid=n=>n!=null&&n!==''&&Number.isFinite(Number(n));
-  const complete=values.length===4&&values.every(v=>valid(v?.won));
-  const annual=complete?values.reduce((sum,v)=>sum+Number(v.won),0):null;
-  const item=(label,n)=>'<div><small>'+label+'</small><strong>'+(valid(n)?esc(money(n,selectedCurrency)):'—')+'</strong></div>';
-  const pending=annualPeriods.some(f=>f?.missingCount||f?.undatedCount);
-  return '<aside class="period57" aria-label="Total Zentynel">'+item('Zentynel · Vendido '+year,annual)+item('Vendido '+q,current?.won)+item('Previsión '+q,current?.base)+item('Escenario optimista '+q,current?.optimistic)+'</aside>'+
-   '<details class="criteria57"><summary>Ventas sin IVA · '+esc(selectedCurrency)+(pending?' · Datos pendientes':'')+(!complete?' · Año incompleto':'')+'</summary><p>Total del proyecto, incluida la venta directa. Vendido suma ventas ganadas, no cobros. La previsión incluye lo vendido y lo probable. El escenario optimista añade lo que está en evaluación. Sin los cuatro trimestres en esta moneda se muestra —.</p></details>';
+  const known=values.filter(v=>valid(v?.won));
+  const complete=known.length===4&&!annualPeriods.some(pending);
+  const annual=known.length?known.reduce((sum,v)=>sum+Math.round(Number(v.won)*100),0)/100:null;
+  const amount=n=>valid(n)?esc(money(n,selectedCurrency)):'—';
+  const item=(label,n)=>'<div><small>'+label+'</small><strong>'+amount(n)+'</strong></div>';
+  const breakdown=values.map((v,i)=>'T'+(i+1)+' · '+amount(v?.won)+(pending(annualPeriods[i])?' (datos pendientes)':'')).join(' &nbsp; / &nbsp; ');
+  const title=complete?'Total vendido ':known.length?'Vendido parcial ':'Sin datos ';
+  return '<aside class="period57" aria-label="Total Zentynel">'+item('Zentynel · '+title+year,annual)+item('Vendido '+q,current?.won)+item('Previsión '+q,current?.base)+(zTab==='Resumen'?item('Previsión '+quarterLabel(afterQuarter(selectedQuarter)),nextForecast?.currencies?.find(c=>c.currency===selectedCurrency)?.base):item('Escenario optimista '+q,current?.optimistic))+'</aside>'+
+   '<details class="criteria57"><summary>Ver ventas por trimestre · '+esc(selectedCurrency)+(complete?'':' · Año incompleto · '+known.length+' de 4 trimestres con importe')+'</summary><p>'+breakdown+'</p><p>Ventas ganadas sin IVA, incluidas las directas. No indica cobros. La previsión incluye lo vendido y lo probable. El escenario optimista añade lo que está en evaluación. Un guion indica que falta información.</p></details>';
  }
  let published=null,previewCut=null,publicationMessage='',publicationTicket=0;
  function clearPublications(){
@@ -306,6 +320,82 @@
    (historyRows.some(r=>r.month===localToday.slice(0,7))?'<p>Ya tienes un corte de este mes.</p>':'<button type="button" id="zt-save">Guardar corte del mes actual</button>')+
    (historyRows.length?historyTable(historyRows,financial):'<p>Aún no hay cortes personales.</p>'));
  }
+ let promo59=null,promoScope='quarter',promoIds=null,promoVersion=0;
+ function promoChart59(){
+  if(!promo59||!Array.isArray(promo59.rows))return '';
+  const choices=promo59.campaigns||[];
+  const order=[['pending','Sin respuesta'],['positive','Interesadas'],['active','Activadas'],['negative','Rechazadas']];
+  // La consulta 59 ya agrupa por cuenta antes de devolver los estados históricos.
+  const groups=new Map();
+  for(const entry of promo59.rows){
+   const state=entry.state==='accepted'?'positive':entry.state==='paid'?'active':entry.state;
+   const row=groups.get(state)||{state,accounts:0,seats:null,unknown:0};
+   row.accounts+=Number(entry.accounts);
+   row.unknown+=Number(entry.unknown??(entry.seats==null?entry.accounts:0));
+   if(entry.seats!=null)row.seats=(row.seats??0)+Number(entry.seats);
+   groups.set(state,row);
+  }
+  const rows=[...groups.values()];
+  if(!rows.length&&!choices.length&&!promo59.available)return '';
+  const sales=context?.owner&&!simulation&&rows.length?'<div class="paid60"><b>Primera venta posterior al envío · '+(Number.isInteger(promo59.sales)?promo59.sales+' cuentas':'No disponible')+'</b><br><small>Solo para ti. Cuentas activadas con una primera venta registrada de importe positivo. No indica cobro ni demuestra que la campaña causara la venta.</small></div>':'';
+  const max=Math.max(1,...rows.map(r=>Number(r.accounts)));
+  const options=[['quarter',quarterLabel(selectedQuarter)],['year',selectedQuarter.slice(0,4)],['all','Acumulado']];
+  const pick=choices.length?'<details><summary>Filtrar campañas · solo para ti</summary>'+choices.map(c=>'<label><input type="checkbox" name="promo59" value="'+esc(c.id)+'" '+(!promoIds||promoIds.includes(c.id)?'checked':'')+'> '+esc(c.name)+'</label>').join('')+'<button type="button" id="apply59">Aplicar selección</button></details>':'';
+  return '<section class="promo59"><header><h3>Estrategia 2027 · Licencias gratuitas</h3><select id="promo-period" aria-label="Periodo de campañas">'+options.map(([k,label])=>'<option value="'+k+'" '+(promoScope===k?'selected':'')+'>'+esc(label)+'</option>').join('')+'</select></header>'+pick+
+   (rows.length?'<div class="grid59"><span>Estado actual</span><span></span><small>Cuentas</small><small>Usuarios ofrecidos</small></div>'+order.map(([state,title])=>{
+    const r=rows.find(x=>x.state===state);
+
+    return '<div class="grid59 '+state+'"><span>'+title+'</span><meter aria-label="'+title+'" max="'+max+'" value="'+Number(r?.accounts||0)+'"></meter><b>'+Number(r?.accounts||0)+'</b><b>'+(!r?'0':r.seats==null?'—':Number(r.seats).toLocaleString('es-ES')+(r.unknown?'*':''))+'</b></div>';
+   }).join(''):'<p>Sin envíos confirmados en esta selección.</p>')+
+   sales+'<small>Una cuenta por su fase más avanzada entre los envíos del periodo. Usuarios ofrecidos por cuenta, sin sumar contactos. — Sin dato. * Parcial.</small></section>';
+ }
+ async function refreshPromo59(){
+  const version=++promoVersion,session=generation;
+  const period=promoScope==='all'?'all':promoScope==='year'?selectedQuarter.slice(0,4):selectedQuarter;
+  try{
+   const result=await rpc('kt_campaign59',{p_action:'report',p_period:period,p_shared:Boolean(simulation),p_ids:promoIds});
+   if(version!==promoVersion||session!==generation||!crmConnection.isSignedIn())return;
+   if(context?.owner&&!simulation&&result?.rows?.length){
+    result.sales=await rpc('kt_promo_sales60',{p_period:period,p_ids:promoIds}).catch(()=>null);
+    if(version!==promoVersion||session!==generation||!crmConnection.isSignedIn())return;
+   }
+   promo59=result;
+   if(zTab==='Resumen'){
+    const target=$('page').querySelector('.compact59');
+    if(target){$('page').querySelector('.promo59')?.remove();target.insertAdjacentHTML('afterend',promoChart59());}
+   }
+  }catch{
+   if(version===promoVersion&&session===generation){
+    promo59=null;
+    const panel=$('page').querySelector('.promo59');
+    if(panel)panel.textContent='No se pudieron consultar las campañas. Pulsa Actualizar.';
+   }
+  }
+ }
+ document.addEventListener('change',e=>{
+  if(e.target.id==='promo-period'){promoScope=e.target.value;refreshPromo59();}
+ });
+ document.addEventListener('click',e=>{
+  if(e.target.id!=='apply59'||!context?.owner||simulation)return;
+  const boxes=[...$('page').querySelectorAll('input[name=promo59]')];
+  const checked=boxes.filter(b=>b.checked).map(b=>b.value);
+  promoIds=checked.length===boxes.length?null:checked;
+  refreshPromo59();
+ });
+ function compact59(panel,finance){
+  const quarterly=annualPeriods.map(f=>f?.currencies?.find(x=>x.currency===selectedCurrency));
+  const top=Math.max(1,...quarterly.flatMap(c=>[Number(c?.won)||0,Number(c?.base)||0]));
+  const graph=finance?'<article><h3>Ventas por trimestre</h3><small>■ Vendido　<span>■ Cierre probable</span>　· Total previsto</small>'+quarterly.map((c,i)=>{
+   const won=Number(c?.won),base=Number(c?.base);
+   const ok=c?.won!=null&&c?.base!=null&&Number.isFinite(won)&&Number.isFinite(base)&&base>=won&&won>=0;
+   return '<div class="q59"><b>T'+(i+1)+'</b><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">'+(ok?'<rect width="'+(100*won/top)+'" height="8" fill="#08796f"/><rect x="'+(100*won/top)+'" width="'+(100*(base-won)/top)+'" height="8" fill="#94d5c1"/>':'')+'</svg><b>'+ (ok?esc(money(base,selectedCurrency)):'—')+'</b></div>';
+  }).join('')+'</article>':'';
+  const stats=[['Cuentas',panel.clients,'Clientes'],['Oportunidades abiertas',panel.opportunities,'Oportunidades'],['Vencen en 90 días',panel.due90,'Clientes'],['Acciones esta semana',panel.actionsWeek,'']];
+  return '<div class="compact59">'+graph+'<article><h3>Actividad comercial</h3>'+stats.map(([name,value,tab])=>{
+   const tag=tab?'button':'div';
+   return '<'+tag+' class="stat59"'+(tab?' type="button" data-jump59="'+tab+'"':'')+'>'+name+'<b>'+esc(value??'—')+(tab?'　›':'')+'</b></'+tag+'>';
+  }).join('')+'</article></div>';
+ }
  function zReport(panel,visible){
   const internal=context?.owner&&!simulation&&privateReport!==null&&['Clientes','Oportunidades','Distribuidores'].includes(zTab);
   const own=internal?privateReport.map(r=>({...r,data:Object.fromEntries(Object.entries(r.data).filter(([k,v])=> (labels[k]||['channelType','opportunityPurpose','sourcePartnerId'].includes(k))&&v!=null&&(panel.financial||!['amount','currency','renewalAmount'].includes(k))))})):visible.filter(r=>r.project==='zentynel');
@@ -316,11 +406,7 @@
   const list=rows=>'<div class="portal-records">'+rows.map(card).join('')+'</div>';
   let body='';
   if(zTab==='Resumen'){
-   body=dashboard(panel,finance,Boolean(simulation),true);
-   if(finance){
-    const c=nextForecast?.currencies?.find(x=>x.currency===selectedCurrency);
-    body+='<div class="card zt-row"><strong>Siguiente trimestre · '+esc(quarterLabel(afterQuarter(selectedQuarter)))+'</strong><span>Previsto · '+(c?.base!=null?esc(money(c.base,selectedCurrency)):'No disponible')+'</span></div>';
-   }
+   body=compact59(panel,finance)+promoChart59()+'<details class="criteria57"><summary>Ver indicadores y detalle comercial</summary>'+dashboard(panel,finance,Boolean(simulation),true)+'</details>';
   }
   if(zTab==='Oportunidades')body='<h3>Oportunidades compartidas</h3>'+(deals.length?zCounts(deals,'stage','Estado comercial')+list(deals):'<p>Sin fichas compartidas.</p>');
   if(zTab==='Clientes')body='<h3>Cuentas compartidas</h3>'+(clients.length?zCounts(clients,'country','País')+zCounts(clients,'sector','Sector')+list(clients):'<p>Sin fichas compartidas.</p>')+'<h3>Renovaciones compartidas</h3>'+list(own.filter(r=>r.kind==='license'));
@@ -357,11 +443,11 @@
    }
    return;
   }
-  const button=e.target.closest('[data-zt]');
+  const button=e.target.closest('[data-zt],[data-jump59]');
   if(!button)return;
   clearPublications();
   historyTicket++;historyRows=null;historyError='';
-  zTab=button.dataset.zt;
+  zTab=button.dataset.zt||button.dataset.jump59;
   renderClient();
   if(zTab==='Histórico'){readHistory(false);publication('list');}
  });
@@ -375,7 +461,7 @@
    clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';
   }
   const financial=panels.some(p=>p.financial);
-  const currencies=[...new Set(panels.filter(p=>p.financial).flatMap(p=>[...(p.amounts||[]).map(a=>a.currency),...(forecasts.find(f=>f.project===p.project)?.currencies||[]).map(a=>a.currency)]))].filter(c=>/^[A-Z]{3}$/.test(c));
+  const currencies=[...new Set(panels.filter(p=>p.financial).flatMap(p=>[...(p.project==='zentynel'?annualCurrencies():[]),...(p.amounts||[]).map(a=>a.currency),...(forecasts.find(f=>f.project===p.project)?.currencies||[]).map(a=>a.currency)]))].filter(c=>/^[A-Z]{3}$/.test(c));
   if(currencies.length&&!currencies.includes(selectedCurrency))selectedCurrency=currencies.includes('EUR')?'EUR':currencies[0];
   const choices=currencies.length?currencies:['EUR'];
   $('page').innerHTML='<div class="portal-toolbar"><div><h1>'+(context.owner&&zOnly?'Mi informe · Zentynel':'Resumen comercial')+'</h1><p>'+(context.owner&&zOnly?'Vista privada del CRM · Solo para ti':'Información compartida · solo lectura')+'</p></div><div class="portal-selectors"><label>Proyecto<select id="portal-project"><option value="">Todos</option>'+available.map(p=>'<option value="'+esc(p)+'"'+(p===filter?' selected':'')+'>'+esc((projects[p]||p)+(archivedProjects.has(p)?' · Archivado':''))+'</option>').join('')+'</select></label>'+(financial?'<label>Trimestre<select id="portal-quarter">'+quarterOptions()+'</select></label><label>Moneda<select id="portal-currency">'+choices.map(c=>'<option value="'+esc(c)+'"'+(c===selectedCurrency?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label>':'')+'</div></div><p id="portal-status" role="status"></p>'+panels.map(p=>zOnly?zReport(p,visible):dashboard(p)).join('')+(visible.length&&!(zOnly&&zTab!=='Resumen')?'<details class="portal-fold"><summary>Fichas compartidas individualmente ('+visible.length+')</summary><div class="portal-records">'+visible.map(card).join('')+'</div></details>':'')+(!panels.length&&!visible.length?'<div class="card"><h2>Todavía no tienes proyectos compartidos</h2><p>La información aparecerá cuando tengas acceso.</p></div>':'')+'<p class="portal-footer">'+(financial?'Sin IVA · Escenarios acumulados · Potencial fuera de previsión · ':'')+'Monedas sin conversión</p>';
@@ -623,6 +709,8 @@
    if(managing){admin=data;renderAdmin();if(warning)$('page').insertAdjacentHTML('afterbegin','<p role="alert">Sin sincronización automática. '+esc(warning)+'</p>');}
    else{
     records=simulate?[]:data;
+    promo59=null;promoVersion++;
+    if(summary.some(p=>p.project==='zentynel'))refreshPromo59();
     renderClient();
     if(reloadHistory&&zTab==='Histórico'){readHistory(false);publication('list');}
    }
@@ -633,7 +721,7 @@
   }finally{busy=false;if(ticket===generation&&requestedQuarter!==selectedQuarter&&crmConnection.isSignedIn())load();}
  }
  addEventListener('crm-ready',()=>load(true));
- addEventListener('crm-locked',()=>{generation++;annualPeriods=[];simulation=null;recipient='';privateReport=null;privateError=false;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
+ addEventListener('crm-locked',()=>{generation++;promoVersion++;promo59=null;promoScope='quarter';promoIds=null;annualPeriods=[];simulation=null;recipient='';privateReport=null;privateError=false;activeAccess='';verifiedRule=null;pendingRules.clear();try{sessionStorage.removeItem(draftKey);}catch{}portfolio=partnerAccess=null;partnerCount=0;plan27=null;setup=null;nextForecast=null;clearPublications();historyTicket++;historyRows=null;historyError='';zTab='Resumen';archivedProjects.clear();records=[];dashboards=[];forecasts=[];potentials=[];forecastError='';expanded.clear();projectAdmin=null;admin=null;context=null;$('page').textContent='';$('portal-nav').textContent='';applyReportBrand(filter==='zentynel');});
  $('portal-refresh').addEventListener('click',()=>load(true));
  $('portal-logout').addEventListener('click',()=>crmConnection.logout());
  document.addEventListener('change',e=>{
