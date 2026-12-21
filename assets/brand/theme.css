@@ -82,3 +82,23 @@ body[data-portal] .login-wrap {
   background:linear-gradient(115deg,#062838ad,#08273252),url(metal.webp) center / cover;
 }
 body[data-portal] .login-card { box-shadow:0 18px 68px #061d3038 }
+
+/* Kairu Tech · A2 */
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]):has(>svg.text-kairu-600) {
+  flex:none; gap:0; font:800 clamp(26px,4vw,36px)/1.2 Manrope,sans-serif;
+  letter-spacing:-.059em; color:#081f30;
+}
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]):has(>svg.text-kairu-600)::before {content:"kairu"}
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]):has(>svg.text-kairu-600)::after {content:"tech";color:#056568}
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]) > svg.text-kairu-600 {
+  height:.17em;width:.17em;margin:.55em .055em 0 .09em;border-radius:50%;background:#c36b43;
+}
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]) > svg.text-kairu-600 ~ * {
+  position:absolute; width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+[data-site] header a.flex.items-center:is([href="/"],[href="/en/"]) > svg.text-kairu-600 path,
+[data-panel] .brand svg.brand-logo path {display:none}
+[data-panel] .brand svg.brand-logo, [data-site] header .brand .brand-mark {
+  background:transparent url("star.svg?v=a2") center/contain no-repeat;
+  color:transparent;box-shadow:none;
+}
