@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kairu Tech · Expansión comercial para España y LATAM</title>
-  <meta name="description" content="Kairu Tech ayuda a startups y empresas tecnológicas internacionales a validar mercado, abrir partners y generar oportunidades comerciales en España y LATAM.">
+  <meta name="description" content="Kairu Tech ayuda a empresas tecnológicas internacionales a validar mercado, encontrar socios y generar oportunidades comerciales en España y LATAM.">
   <meta property="og:title" content="Kairu Tech · Expansión comercial para España y LATAM">
-  <meta property="og:description" content="Ayudamos a startups y empresas tecnológicas internacionales a explorar España y mercados hispanohablantes con foco en validación, partners y primeras oportunidades comerciales.">
+  <meta property="og:description" content="Ayudamos a empresas tecnológicas internacionales a explorar España y mercados hispanohablantes con foco en validación, socios y primeras oportunidades comerciales.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://kairu.tech/assets/brand/metal.webp">
   <link rel="icon" href="/assets/brand/star.svg">
@@ -43,7 +43,8 @@
     }
     .container-narrow { max-width: 1100px; }
   </style>
-<link rel="stylesheet" href="assets/brand/theme.css?v=2">
+<link rel="stylesheet" href="assets/brand/theme.css?v=area3">
+<link rel="stylesheet" href="/assets/brand/home.css">
 </head>
 
 <body class="antialiased text-slate-800 bg-gradient-to-b from-white to-slate-50">
@@ -63,14 +64,16 @@
         </div>
       </a>
 
-      <div class="hidden lg:flex items-center ml-auto pl-12 xl:pl-20">
+      <div class="hidden xl:flex items-center ml-auto pl-12 xl:pl-20">
         <nav class="flex items-center gap-10 text-[15px] font-medium text-slate-700">
-          <a href="/servicios.html" class="transition hover:text-kairu-600">Servicios</a>
+          <a href="#sectores" class="transition hover:text-kairu-600">Sectores</a>
+      <a href="/servicios.html" class="transition hover:text-kairu-600">Servicios</a>
           <a href="/proptech.html" class="transition hover:text-kairu-600">PropTech</a>
-          <a href="/govtech-security.html" class="transition hover:text-kairu-600">Public Sector</a>
+          <a href="/govtech-security.html" class="transition hover:text-kairu-600">Sector público</a>
           <a href="/kids.html" class="transition hover:text-kairu-600">EdTech</a>
           <a href="/contacto.html" class="transition hover:text-kairu-600">Contacto</a>
           <a href="/legal.html" class="transition hover:text-kairu-600">Legal</a>
+        <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
         </nav>
 
         <div class="flex items-center gap-5 ml-10">
@@ -86,7 +89,7 @@
         </div>
       </div>
 
-      <button id="menuBtn" class="lg:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Abrir menú" aria-expanded="false">
+      <button id="menuBtn" class="xl:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Abrir menú" aria-expanded="false">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
@@ -94,11 +97,13 @@
     </div>
   </div>
 
-  <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white lg:hidden">
+  <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white xl:hidden">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 py-4 flex flex-col text-sm font-medium text-slate-700">
+      <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
+      <a href="#sectores" class="py-3 border-b border-slate-100 hover:text-kairu-600">Sectores</a>
       <a href="/servicios.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Servicios</a>
       <a href="/proptech.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">PropTech</a>
-      <a href="/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Public Sector</a>
+      <a href="/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Sector público</a>
       <a href="/kids.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">EdTech</a>
       <a href="/contacto.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Contacto</a>
       <a href="/legal.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Legal</a>
@@ -114,57 +119,46 @@
   </div>
 </header>
 
-<section class="intro">
-<div class="pitch">
-<small>DESARROLLO DE NEGOCIO B2B</small>
-<h1>Tu equipo comercial<br>en España y <span>Latinoamérica.</span></h1>
-<p>Representamos a empresas tecnológicas internacionales. Te presentamos a clientes y distribuidores locales y llevamos cada negociación hasta el cierre.</p>
-<nav><a href="https://calendly.com/alex-kairu/30min">Agendar una reunión <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="display:inline;vertical-align:middle" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13L13 3M4 3H13V12"/></svg></a><a href="#method">Cómo trabajamos ↓</a></nav>
-</div>
-<div class="art"><figure><img src="/assets/brand/metal.webp" alt="" fetchpriority="high"></figure></div>
-</section>
+<div class="wrap">
+<div class="lead"><div><small>DESARROLLO DE NEGOCIO B2B</small>
+<h1>Tu equipo comercial<br>en España y<br><em>Latinoamérica.</em></h1>
+<p>Ayudamos a empresas tecnológicas a abrir mercado. Conectamos a sus equipos con clientes y distribuidores locales y llevamos cada negociación hasta el cierre.</p>
+<div class="actions"><a class="cta" href="#sectores">Explorar soluciones ↓</a><a href="#servicios">Quiero abrir mercado ↓</a></div></div>
+<img src="/assets/brand/vidrio.webp" alt=""></div>
+<section id="sectores"><small>SECTORES</small><h2>Tecnología para cada mercado</h2><div class="cards">
+<article>
+<img loading="lazy" src="/assets/brand/terracota.webp" alt=""><h3>PropTech</h3><p>Visualización de proyectos inmobiliarios para presentar y vender antes de construir.</p>
+<div class="more"><a href="/proptech.html">PropTech ↗</a><a href="/preventa.html">Preventa ↗</a><a href="/engineering.html">Ingeniería ↗</a></div>
+</article>
 
+<article>
+<img loading="lazy" src="/assets/brand/metal.webp" alt=""><h3>Ciudades inteligentes y residuos</h3><p>Planificación de rutas de recogida según el nivel de llenado de los contenedores.</p>
+<div class="more"><a href="/contacto.html">Consultar solución ↗</a></div>
+</article>
+
+<article>
+<img loading="lazy" src="/assets/brand/mx.webp" alt=""><h3>Sector público y seguridad</h3><p>Soluciones para la policía local y otros departamentos municipales.</p>
+<div class="more"><a href="/govtech-security.html">Sector público ↗</a></div>
+</article>
+
+<article>
+<img loading="lazy" src="/assets/brand/vl.webp" alt=""><h3>Infraestructuras viarias</h3><p>Análisis de vídeo para localizar grietas y baches y priorizar el mantenimiento de carreteras.</p>
+<div class="more"><a href="/contacto.html">Consultar solución ↗</a><a href="/road-ai/">Ver caso de carreteras ↗</a></div>
+</article>
+
+<article>
+<img loading="lazy" src="/assets/brand/madera.webp" alt=""><h3>Viticultura y tecnología agrícola</h3><p>Herramientas para seguir la evolución del viñedo y tomar decisiones en campo y bodega.</p>
+<div class="more"><a href="/contacto.html">Consultar solución ↗</a></div>
+</article>
+
+<article>
+<img loading="lazy" src="/assets/brand/fc.webp" alt=""><h3>EdTech</h3><p>Herramientas educativas para centros escolares y familias.</p>
+<div class="more"><a href="/kids.html">Ver EdTech ↗</a></div>
+</article>
+</div></section></div>
 <section class="proof"><div><article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5H20V21H4Z M4 10H20 M8 3V7 M16 3V7 M8 15H11 M14 15H17"/></svg><strong>+10 años</strong><span>de experiencia comercial</span></article><article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17"/></svg><strong>Venta directa</strong><span>Acceso a clientes finales</span></article><article><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 2H15V8H9Z M12 8V12 M4 16V12H20V16 M1 16H7V22H1Z M17 16H23V22H17Z"/></svg><strong>Canal local</strong><span>Red de distribuidores</span></article></div></section>
 <details class="sample"><summary>Así seguimos cada oportunidad <span>Ver ejemplo ＋</span></summary>
 <p>Ejemplo ficticio · Una empresa de software busca distribuidores en México. De cinco candidatos, dos ya han probado el producto y uno ha solicitado una oferta para 80 licencias. El jueves revisaremos con él las condiciones del piloto. La oferta seguirá en previsión hasta que se confirme la venta.</p></details>
-<section class="py-10">
-  <div class="mx-auto px-4 sm:px-6 container-narrow">
-    <div class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-      <div class="max-w-3xl">
-        <h2 class="text-3xl font-bold">Sectores prioritarios</h2>
-        <p class="mt-3 text-slate-600">
-          Kairu Tech trabaja en tres verticales principales donde la validación local, la apertura de partners y las primeras conversaciones comerciales son especialmente importantes.
-        </p>
-      </div>
-
-      <div class="mt-8 grid md:grid-cols-3 gap-6">
-        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-6">
-          <h3 class="text-xl font-semibold text-slate-900">PropTech</h3>
-          <p class="mt-3 text-slate-600">
-            Digital Twin, Smart Buildings, Construction Tech e Infrastructure AI.
-          </p>
-          <a href="/proptech.html" class="inline-block mt-4 text-sm font-medium text-kairu-700 hover:text-kairu-800">Ver sector</a>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-6">
-          <h3 class="text-xl font-semibold text-slate-900">Public Sector</h3>
-          <p class="mt-3 text-slate-600">
-            GovTech, public safety, digital evidence y software para organizaciones complejas.
-          </p>
-          <a href="/govtech-security.html" class="inline-block mt-4 text-sm font-medium text-kairu-700 hover:text-kairu-800">Ver sector</a>
-        </div>
-        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-6">
-          <h3 class="text-xl font-semibold text-slate-900">EdTech</h3>
-          <p class="mt-3 text-slate-600">
-            Tecnología educativa, productos infantiles y soluciones para familias y colegios.
-          </p>
-          <a href="/kids.html" class="inline-block mt-4 text-sm font-medium text-kairu-700 hover:text-kairu-800">Ver sector</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section id="servicios" class="py-16 bg-white/60 border-y border-slate-200/60">
   <div class="mx-auto px-4 sm:px-6 container-narrow">
     <h2 class="text-3xl font-bold">Cómo apoyamos la entrada en el mercado</h2>
@@ -182,7 +176,7 @@
       </div>
 
       <div class="card p-6">
-        <h3 class="font-semibold text-lg">Partners y acceso local</h3>
+        <h3 class="font-semibold text-lg">Socios y acceso local</h3>
         <p class="mt-2 text-sm text-slate-600">
           Identificación de socios, colaboradores y actores relevantes que pueden acelerar la entrada en el mercado.
         </p>
@@ -215,7 +209,7 @@
         <p class="text-xs uppercase tracking-wider text-slate-500">Paso 2</p>
         <h3 class="font-semibold mt-1">Validación y tracción</h3>
         <p class="text-sm text-slate-600 mt-2">
-          Abrir conversaciones con clientes potenciales, partners y actores relevantes del mercado.
+          Abrir conversaciones con clientes potenciales, socios y actores relevantes del mercado.
         </p>
       </div>
 
@@ -223,7 +217,7 @@
         <p class="text-xs uppercase tracking-wider text-slate-500">Paso 3</p>
         <h3 class="font-semibold mt-1">Primeras oportunidades</h3>
         <p class="text-sm text-slate-600 mt-2">
-          Explorar pilotos, colaboraciones y un pipeline inicial antes de una apuesta mayor.
+          Probar proyectos piloto, buscar colaboradores y detectar oportunidades antes de invertir más.
         </p>
       </div>
     </div>
@@ -248,7 +242,8 @@
 
 <footer class="py-10 border-t border-slate-200/60 text-sm text-slate-500">
   <div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
-    <p>© <span id="year"></span> Kairu Tech · Madrid & London</p>
+    <p>© <span id="year"></span> Kairu Tech · Madrid y Londres</p>
+    <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
     <div class="flex items-center gap-4">
       <a href="/legal.html" class="hover:text-kairu-600">Legal</a>
       <a href="/contacto.html" class="hover:text-kairu-600">Contacto</a>
@@ -262,6 +257,12 @@
   const menuBtn = document.getElementById('menuBtn');
   const mobileMenu = document.getElementById('mobileMenu');
 
+  mobileMenu.addEventListener('click', event => {
+    if (event.target.closest('a')) {
+      mobileMenu.classList.add('hidden');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
   menuBtn.addEventListener('click', () => {
     const isHidden = mobileMenu.classList.contains('hidden');
     mobileMenu.classList.toggle('hidden');
