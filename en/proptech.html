@@ -47,21 +47,8 @@ max-width:1100px
 </style>
 
 <link rel="stylesheet" href="../assets/brand/theme.css?v=a2">
-<style>
-#proyectos{scroll-margin-top:100px;padding-bottom:64px;color:#081f30}
-#proyectos h2{border-top:1px solid #d5e0dc;padding:36px 0 22px;font-size:30px;font-weight:750}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.case{display:grid;grid-template-columns:36% 1fr;background:white;border:1px solid #d5e0dc;border-radius:16px;overflow:hidden}
-.case img{height:100%;width:100%;object-fit:cover;min-height:180px}
-.case div{padding:24px;display:flex;flex-direction:column;align-items:start}
-.case h3{font-size:21px;font-weight:750;line-height:1.2;letter-spacing:-.03em}
-.case p{color:#475969;font-size:15px;line-height:1.55;margin:9px 0 18px}
-.case strong{color:#056568;font-size:15px;margin-top:auto}
-.case:hover,.case:focus-visible{border-color:#056568}
-.case:hover strong{text-decoration:underline}
-@media(max-width:940px){.pair{grid-template-columns:1fr}.case div{padding:18px}.case h3{font-size:19px}}
-@media(max-width:420px){.case{grid-template-columns:31% 1fr}.case div{padding:14px}.case p{font-size:14px}}
-</style>
+<link rel="stylesheet" href="/assets/proptech/sector.css">
+<script defer src="/assets/proptech/sector.js"></script>
 </head>
 
 <body class="antialiased text-slate-800 bg-gradient-to-b from-white to-slate-50">
@@ -128,29 +115,47 @@ max-width:1100px
 
 
 <main>
+<section data-intro class="py-12 sm:py-16"><div class="container-narrow mx-auto px-4 sm:px-6 grid md:grid-cols-2 gap-10 items-center">
+<div><small class="font-bold uppercase tracking-widest text-kairu-600">PropTech</small>
+<h1 class="mt-4 text-4xl sm:text-5xl lg:text-6xl font-extrabold">Technology for <span>real estate.</span></h1>
+<p class="mt-6 text-lg leading-8 text-slate-600">We connect international technology companies with developers, architects and engineering firms in Spain and Latin America.</p></div>
+<aside class="card bg-white p-6"><div class="art sector-detail">
+<figure><img src="/assets/brand/terracota.webp" alt=""></figure></div>
+<a class="route" href="#proyectos"><span>Find solutions for my project<small>Explore all three stages</small></span>↓</a>
+<a class="route" href="#como-trabajamos"><span>Bring my technology to new markets<small>Explore Kairu Tech’s sales support</small></span>↓</a></aside></div></section>
+<section id="proyectos" class="py-16 bg-white/60 border-y border-slate-200/60"><div class="container-narrow mx-auto px-4 sm:px-6">
+<h2 class="text-3xl sm:text-4xl font-bold tracking-tight">Technology in action</h2><p class="mt-3 mb-6 text-lg text-slate-600">From design to sales, three decisions you can make before construction begins.</p><div class="story demo"><nav class="steps" aria-label="Project stages"><a href="#disenar"><b>01</b>Design</a><a href="#visualizar"><b>02</b>Visualise</a><a href="#comercializar"><b>03</b>Sell</a></nav><div class="flow">
+<section class="phase" id="disenar"><div><small><b>01</b>Design and validation</small>
+<h2>Will the space work?</h2>
+<p>Walk through the office from the entrance to the meeting room. Check circulation, layout and lighting before approving the design.</p>
+<button class="btn" id="tour">▷ Start tour</button></div>
+<figure class="views"><img class="view" src="/assets/proptech/scroll-frames-architect135.webp" alt="Reception · Materials and lighting at eye level."><figcaption aria-live="polite">Reception · Materials and lighting at eye level.</figcaption><div class="choices">
+<button aria-pressed="true" data-caption="Reception · Materials and lighting at eye level."><img src="/assets/proptech/scroll-frames-architect135.webp" alt="">Reception</button>
+<button aria-pressed="false" data-caption="3D model · Building volume and layout."><img src="/assets/proptech/scroll-frames-architect000.webp" alt="">Model</button>
+<button aria-pressed="false" data-caption="Entrance · The first impression from the street."><img src="/assets/proptech/scroll-frames-architect100.webp" alt="">Entrance</button>
+<button aria-pressed="false" data-caption="Office · Space between workstations."><img src="/assets/proptech/scroll-frames-architect180.webp" alt="">Office</button>
+<button aria-pressed="false" data-caption="Meeting room · Daylight and views."><img src="/assets/proptech/scroll-frames-architect240.webp" alt="">Meeting</button></div></figure></section>
+<section class="phase" id="visualizar"><div><small><b>02</b>Site visualisation</small>
+<h2>How does it fit on the site?</h2>
+<p>Overlay proposed buildings on an aerial view to check their position relative to access roads and neighbouring buildings.</p></div><div style="min-width:0;order:-1" class="terrain">
+<figure><div class="compare"><img src="/assets/drone-live-before.jpg" alt="Existing site"><img src="/assets/drone-live-after.jpg" alt="Proposal"><i aria-hidden="true"></i><input aria-label="Compare the existing site and the proposal" type="range" min="0" max="100" value="42" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div><figcaption class="flex"><b>Existing site</b>Slide ↔<b>Proposal</b></figcaption></figure>
+<details class="extra"><summary>See the site in augmented reality</summary>
+<figure><div class="compare"><img src="/assets/ar-before.jpg" alt="Site"><img src="/assets/ar-after.jpg" alt="Augmented reality"><i aria-hidden="true"></i><input aria-label="Compare the site and the augmented reality view" type="range" min="0" max="100" value="42" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div><figcaption class="flex"><b>Site</b>Slide ↔<b>Augmented reality</b></figcaption></figure></details></div></section>
+<section class="phase" id="comercializar"><div><small><b>03</b>Property pre-sales</small>
+<h2>What will buyers see from their terrace?</h2>
+<p>On a guided remote tour, buyers can compare views from different homes and choose a floor and orientation.</p></div><div style="min-width:0">
+<figure><div class="compare"><img src="/assets/investor-before.jpg" alt="Drone flight"><img src="/assets/investor-after.jpg" alt="Virtual tour"><i aria-hidden="true"></i><input aria-label="Compare drone footage and the virtual tour" type="range" min="0" max="100" value="42" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div><figcaption class="flex"><b>Drone flight</b>Slide ↔<b>Virtual tour</b></figcaption></figure>
+<details class="extra"><summary>Explore a home room by room</summary>
+<figure class="views"><img class="view" src="/assets/proptech/scroll-frames220.webp" alt="Floor plan viewed from above."><figcaption aria-live="polite">Floor plan viewed from above.</figcaption><div class="choices">
+<button aria-pressed="true" data-caption="Floor plan viewed from above."><img src="/assets/proptech/scroll-frames220.webp" alt="">Floor plan</button>
+<button aria-pressed="false" data-caption="How the kitchen connects to the rest of the home."><img src="/assets/proptech/270.webp" alt="">Kitchen</button>
+<button aria-pressed="false" data-caption="Clearance around the bed and access to the terrace."><img src="/assets/proptech/300.webp" alt="">Bedroom</button>
+<button aria-pressed="false" data-caption="Panoramic view from outside the home."><img src="/assets/proptech/359.webp" alt="">Views</button></div></figure></details></div></section></div></div><div class="ask"><strong>Want to see how this could work for your project?</strong><a href="/en/contact.html" class="btn">Request a demo ↗</a></div></div></section>
+<section class="py-16" id="como-trabajamos"><div class="container-narrow mx-auto px-4 sm:px-6">
+<h2 class="text-3xl sm:text-4xl font-bold tracking-tight">Entering Spain and Latin America</h2><div class="mt-8 grid md:grid-cols-2 gap-6"><div class="card bg-white p-6"><h3 class="font-bold text-xl">Market validation</h3><p class="mt-3 text-slate-600 leading-7">We test your proposition with local buyers to decide which markets and customers to prioritise.</p></div><div class="card bg-white p-6"><h3 class="font-bold text-xl">First pilot project</h3><p class="mt-3 text-slate-600 leading-7">We bring your team together with a local partner to define what to test, who will take part and how to measure results.</p></div></div></div></section>
 
-<section data-intro class="py-12">
-  <div class="container-narrow mx-auto px-4 sm:px-6 grid md:grid-cols-2 gap-10 items-center">
-<div><h1 class="text-4xl lg:text-5xl font-extrabold leading-tight"><span class="text-kairu-600">PropTech</span> in Spain and Latin America</h1>
-<p class="mt-5 text-lg leading-8 text-slate-600">We help you find your first customers and local partners before you open an office.</p>
-<a href="#projects" class="inline-block mt-6 px-5 py-3 rounded-xl bg-kairu-600 text-white font-semibold">View projects ↓</a></div>
-<aside><div class="art sector-detail"><figure><img src="/assets/brand/terracota.webp" alt="" fetchpriority="high"></figure></div>
-<h2 class="text-2xl font-bold">Who we work with</h2>
-<p class="mt-3 leading-7 text-slate-600">We work with companies developing digital twins, construction tools, building and workplace management systems, and AI for cities and infrastructure.</p></aside></div></section>
-<section id="projects" class="container-narrow mx-auto px-4 sm:px-6"><h2>Technology in action</h2><div class="pair">
-<a class="case" href="/preventa.html"><img src="/assets/investor-after.jpg" alt=""><div><h3>Property pre-sales</h3><p>Explore a home on a virtual tour before construction begins.</p><strong>Virtual tour (ES) &nbsp;↗</strong></div></a>
-<a class="case" href="/engineering.html"><img src="/assets/drone-live-after.jpg" alt=""><div><h3>Engineering and construction</h3><p>See how the proposed buildings fit on the site with an aerial overlay.</p><strong>Aerial view (ES) &nbsp;↗</strong></div></a>
-</div></section>
-
-<section id="solutions" class="py-12 bg-white border-y border-slate-200">
-  <div class="container-narrow mx-auto px-4 sm:px-6">
-<h2 class="text-3xl font-bold">How we work</h2>
-<div class="grid md:grid-cols-2 gap-8 mt-6 text-slate-600 leading-7">
-<p><strong class="block text-slate-900 mb-2">1. Choose a market</strong>We compare demand in Spain, Mexico, Colombia, Chile and Peru to decide where to start and how to position your product.</p>
-<p><strong class="block text-slate-900 mb-2">2. Plan a pilot</strong>We meet with developers, contractors or asset managers to agree on what to test and how to measure results.</p></div></div></section>
-<section class="py-12 bg-gradient-to-r from-kairu-600 to-kairu-800 text-white">
-  <div class="container-narrow mx-auto px-4 sm:px-6 flex flex-wrap gap-6 justify-between items-center"><h2 class="text-3xl font-bold">Which market interests you?</h2><a href="/en/contact.html" class="bg-white text-kairu-700 font-semibold rounded-xl px-5 py-3">Contact us ↗</a></div></section>
-</main>
+<section class="py-16 bg-gradient-to-r from-kairu-600 to-kairu-800 text-white"><div class="container-narrow mx-auto px-4 sm:px-6 flex items-center justify-between flex-wrap gap-6">
+<h2 class="text-3xl font-bold">Where would you like to start?</h2><a class="bg-white text-kairu-700 font-semibold px-6 py-3 rounded-xl" href="/en/contact.html">Discuss market entry ↗</a></div></section></main>
 <footer class="py-10 border-t border-slate-200/60 text-sm text-slate-500">
 
 <div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
