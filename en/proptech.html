@@ -48,46 +48,19 @@ max-width:1100px
 
 <link rel="stylesheet" href="../assets/brand/theme.css?v=a2">
 <style>
-#ejemplos{background:#fbf8f2;color:#081f30;padding:clamp(32px,4vw,62px) 5%;border-bottom:1px solid #d5e0dc;scroll-margin-top:84px}
-
-.examples{max-width:1120px;margin:auto}
-.examples small{font-weight:800;color:#056568;letter-spacing:2px}
-.examples small:before{content:"";display:inline-block;width:28px;height:2px;background:#c36b43;vertical-align:middle;margin-right:12px}
-
-.examples h1{font-size:clamp(36px,4.2vw,62px);font-weight:800;line-height:1.07;margin:12px 0 16px;letter-spacing:-.055em}
-.examples h1 span{color:#056568}
-
-.examples p{font-size:17px;color:#425561;line-height:1.55}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:30px}
-
-.duo article{min-width:0;border-radius:18px;overflow:hidden;background:white;border:1px solid #dae2dc;display:flex;flex-direction:column}
-
-.scene{position:relative;aspect-ratio:1.8;--x:50%;isolation:isolate}
-.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.scene img+img{clip-path:inset(0 0 0 var(--x))}
-
-.scene input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.scene:focus-within{outline:4px solid #c36b43;outline-offset:-5px}
-
-.scene i{position:absolute;height:100%;width:2px;background:white;left:var(--x);transform:translateX(-50%);box-shadow:0 0 5px #0005}
-
-.scene i:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:700 22px/40px Arial;width:40px;text-align:center;border-radius:50%;background:white;color:#053e46;box-shadow:0 2px 10px #0003}
-
-.scene b{position:absolute;bottom:14px;left:14px;color:#fff;font-size:12px;background:#081f30cc;border-radius:6px;padding:5px 10px}
-.scene b+b{left:auto;right:14px}
-
-.caption{padding:24px;display:flex;flex-direction:column;flex:1}
-.caption h2{font-size:clamp(23px,2.1vw,30px);font-weight:800;line-height:1.2}
-.caption p{margin:10px 0 20px;font-size:16px}
-.caption a{margin-top:auto;align-self:start;padding:12px 17px;background:#053e46;color:white;border-radius:10px;font-weight:650;font-size:15px}
-.caption a:hover{background:#056568}
-
-@media(max-width:760px){.duo{grid-template-columns:1fr}
-.caption{padding:19px}
-}
-
-.scene input{touch-action:pan-y}
-.scene{overflow:hidden}
+#proyectos{scroll-margin-top:100px;padding-bottom:64px;color:#081f30}
+#proyectos h2{border-top:1px solid #d5e0dc;padding:36px 0 22px;font-size:30px;font-weight:750}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.case{display:grid;grid-template-columns:36% 1fr;background:white;border:1px solid #d5e0dc;border-radius:16px;overflow:hidden}
+.case img{height:100%;width:100%;object-fit:cover;min-height:180px}
+.case div{padding:24px;display:flex;flex-direction:column;align-items:start}
+.case h3{font-size:21px;font-weight:750;line-height:1.2;letter-spacing:-.03em}
+.case p{color:#475969;font-size:15px;line-height:1.55;margin:9px 0 18px}
+.case strong{color:#056568;font-size:15px;margin-top:auto}
+.case:hover,.case:focus-visible{border-color:#056568}
+.case:hover strong{text-decoration:underline}
+@media(max-width:940px){.pair{grid-template-columns:1fr}.case div{padding:18px}.case h3{font-size:19px}}
+@media(max-width:420px){.case{grid-template-columns:31% 1fr}.case div{padding:14px}.case p{font-size:14px}}
 </style>
 </head>
 
@@ -98,16 +71,7 @@ max-width:1100px
   <div class="mx-auto max-w-[1440px] px-6 lg:px-8">
     <div class="flex items-center justify-between py-4">
 
-      <a href="/en/" class="flex items-center gap-4 shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-12 w-12 text-kairu-600" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2.9l2.15 6.02h6.39l-5.17 3.76 1.98 6.02L12 15.01 6.65 18.7l1.98-6.02-5.17-3.76h6.39L12 2.9z"/>
-        </svg>
-
-        <div class="flex items-baseline gap-1 leading-none">
-          <span class="text-[30px] font-semibold tracking-tight text-slate-900">Kairu</span>
-          <span class="text-[30px] font-semibold tracking-tight text-kairu-600">Tech</span>
-        </div>
-      </a>
+      <a href="/en/" class="flex items-center gap-4 shrink-0" aria-label="Kairu Tech"><svg aria-hidden="true" width="172" height="50" viewBox="0 0 220 64" style="max-width:48vw"><text x="109" y="48" text-anchor="middle" font-family="Manrope,sans-serif" font-size="46" font-weight="800" letter-spacing="-2.7" fill="#081f30">kairu<tspan fill="#c36b43">.</tspan><tspan fill="#056568">tech</tspan></text></svg></a>
 
       <div class="hidden xl:flex items-center ml-auto pl-12 xl:pl-20">
         <nav class="flex items-center gap-10 text-[15px] font-medium text-slate-700">
@@ -165,249 +129,28 @@ max-width:1100px
 
 <main>
 
-
-<section id="ejemplos"><div class="examples"><small>PROPTECH</small><h1>From site <span>to design.</span></h1><p>Drag the divider to explore each example.</p><div class="duo">
-<article>
-<div class="scene"><img src="/assets/investor-before.jpg" alt="Site"><img src="/assets/investor-after.jpg" alt="Interior view"><b>Drone flight</b><b>Virtual tour</b><i aria-hidden="true"></i>
-<input aria-label="Compare images for Property pre-sales" type="range" min="0" max="100" value="50" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
-<div class="caption"><h2>Property pre-sales</h2><p>Show remote buyers the site from above, then take them inside their future home on a virtual tour.</p><a href="/preventa.html" aria-label="View interactive example in Spanish for Property pre-sales">View example (Spanish)　↗</a></div>
-</article>
-
-<article>
-<div class="scene"><img src="/assets/drone-live-before.jpg" alt="Aerial view"><img src="/assets/drone-live-after.jpg" alt="Proposed buildings"><b>Aerial view</b><b>Proposed buildings</b><i aria-hidden="true"></i>
-<input aria-label="Compare images for Engineering and construction" type="range" min="0" max="100" value="50" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
-<div class="caption"><h2>Engineering and construction</h2><p>Overlay proposed buildings on aerial footage to review their placement and spacing.</p><a href="/engineering.html" aria-label="View interactive example in Spanish for Engineering and construction">View example (Spanish)　↗</a></div>
-</article>
-</div></div></section>
-<section data-intro class="py-16 sm:py-20">
-
-<div class="mx-auto px-4 sm:px-6 container-narrow">
-
-<div class="grid md:grid-cols-2 gap-10 items-start">
-
-
-<div>
-
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 bg-white text-xs text-slate-600">
-
-PropTech · Digital Twin · Smart Buildings · Smart Cities · Infrastructure AI
-
-</div>
-
-<h2 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.95] tracking-tight">
-
-Expanding <span class="text-kairu-600">PropTech companies</span><br>
-into Spain and Spanish-speaking markets
-
-</h2>
-
-
-<p class="mt-8 text-lg leading-9 text-slate-600">
-
-Kairu Tech helps international companies in <strong>PropTech, Digital Twin, Smart Buildings, Workplace Tech, Construction Tech and Infrastructure AI</strong> explore real opportunities in Spain and Spanish-speaking markets.
-
-</p>
-
-
-<p class="mt-6 text-lg leading-9 text-slate-600">
-
-We act as a local partner to help validate market fit, build key relationships and move towards the first real commercial opportunities.
-
-</p>
-
-
-<div class="mt-8 flex gap-3 flex-wrap">
-
-<a href="/en/contact.html"
-class="px-5 py-3 rounded-xl bg-kairu-600 text-white font-medium hover:bg-kairu-700 transition">
-
-Explore market expansion
-
-</a>
-
-<a href="#solutions"
-class="px-5 py-3 rounded-xl border border-slate-300 font-medium hover:border-slate-400 transition">
-
-How we work
-
-</a>
-
-</div>
-
-</div>
-
-
-<aside class="card p-8">
-
-<div class="art sector-detail"><figure><img src="/assets/brand/terracota.webp" alt="" fetchpriority="high"></figure></div>
-<h2 class="text-3xl font-bold tracking-tight">
-
-Who this is for
-
-</h2>
-
-
-<div class="mt-8 space-y-8">
-
-<div>
-<p class="text-xl font-semibold text-slate-800">PropTech startups</p>
-<p class="mt-2 text-lg leading-8 text-slate-600">
-Companies looking to validate Spain or LATAM before making a bigger market investment.
-</p>
-</div>
-
-<div>
-<p class="text-xl font-semibold text-slate-800">Digital Twin platforms</p>
-<p class="mt-2 text-lg leading-8 text-slate-600">
-Companies looking for pilots, partners or early commercial conversations.
-</p>
-</div>
-
-<div>
-<p class="text-xl font-semibold text-slate-800">Smart Buildings & Workplace Tech</p>
-<p class="mt-2 text-lg leading-8 text-slate-600">
-Software platforms for building operations, asset management and workplace experience.
-</p>
-</div>
-
-<div>
-<p class="text-xl font-semibold text-slate-800">Infrastructure & Smart Cities</p>
-<p class="mt-2 text-lg leading-8 text-slate-600">
-AI and data platforms applied to infrastructure, mobility and urban management.
-</p>
-</div>
-
-<div>
-<p class="text-xl font-semibold text-slate-800">Construction Tech scaleups</p>
-<p class="mt-2 text-lg leading-8 text-slate-600">
-Companies exploring the market before opening a local team or office.
-</p>
-</div>
-
-</div>
-
-</aside>
-
-
-</div>
-</div>
-
-</section>
-
-
-<section id="solutions" class="py-16 bg-white/60 border-y border-slate-200/60">
-
-<div class="mx-auto px-4 sm:px-6 container-narrow">
-
-<div class="max-w-3xl">
-
-<h2 class="text-3xl font-bold">
-
-How we support market entry
-
-</h2>
-
-<p class="mt-4 text-slate-600">
-
-We work with technology companies that need to understand the market, identify relevant players and start their first commercial conversations with the right local context.
-
-</p>
-
-</div>
-
-
-<div class="mt-10 grid md:grid-cols-2 gap-6">
-
-
-<article class="card p-7">
-
-<div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
-Validation
-</div>
-
-<h3 class="mt-4 text-xl font-bold">Market validation</h3>
-
-<p class="mt-3 text-slate-600">
-Understanding the local market, positioning and priority segments before committing to expansion.
-</p>
-
-<ul class="mt-5 space-y-3 text-sm text-slate-700">
-<li>• Review of the solution and value proposition</li>
-<li>• Identification of priority market segments</li>
-<li>• Local adaptation of positioning and messaging</li>
-<li>• Strategic recommendations for market entry</li>
-</ul>
-
-</article>
-
-
-<article class="card p-7">
-
-<div class="inline-flex rounded-full bg-kairu-50 px-3 py-1 text-xs font-medium text-kairu-700">
-Business Development
-</div>
-
-<h3 class="mt-4 text-xl font-bold">Partners & early opportunities</h3>
-
-<p class="mt-3 text-slate-600">
-Building relationships with relevant players and opening initial commercial conversations.
-</p>
-
-<ul class="mt-5 space-y-3 text-sm text-slate-700">
-<li>• Identification of potential partners</li>
-<li>• Opening conversations with key accounts</li>
-<li>• Exploration of pilots or collaborations</li>
-<li>• Initial commercial follow-up</li>
-</ul>
-
-</article>
-
-</div>
-
-</div>
-
-</section>
-
-
-<section class="py-16 bg-gradient-to-r from-kairu-600 to-kairu-800 text-white">
-
-<div class="mx-auto px-4 sm:px-6 container-narrow grid md:grid-cols-3 gap-8 items-center">
-
-<div class="md:col-span-2">
-
-<h2 class="text-3xl font-bold">
-
-Could Spain or LATAM be relevant for your technology?
-
-</h2>
-
-<p class="mt-2 text-white/80">
-
-A short conversation can help determine whether there is real market potential and how to approach it.
-
-</p>
-
-</div>
-
-<div class="md:justify-self-end">
-
-<a href="/en/contact.html"
-class="inline-block px-6 py-3 rounded-xl bg-white text-kairu-700 font-semibold">
-
-Let's talk
-
-</a>
-
-</div>
-
-</div>
-
-</section>
-
-
+<section data-intro class="py-12">
+  <div class="container-narrow mx-auto px-4 sm:px-6 grid md:grid-cols-2 gap-10 items-center">
+<div><h1 class="text-4xl lg:text-5xl font-extrabold leading-tight"><span class="text-kairu-600">PropTech</span> in Spain and Latin America</h1>
+<p class="mt-5 text-lg leading-8 text-slate-600">We help you find your first customers and local partners before you open an office.</p>
+<a href="#projects" class="inline-block mt-6 px-5 py-3 rounded-xl bg-kairu-600 text-white font-semibold">View projects ↓</a></div>
+<aside><div class="art sector-detail"><figure><img src="/assets/brand/terracota.webp" alt="" fetchpriority="high"></figure></div>
+<h2 class="text-2xl font-bold">Who we work with</h2>
+<p class="mt-3 leading-7 text-slate-600">We work with companies developing digital twins, construction tools, building and workplace management systems, and AI for cities and infrastructure.</p></aside></div></section>
+<section id="projects" class="container-narrow mx-auto px-4 sm:px-6"><h2>Technology in action</h2><div class="pair">
+<a class="case" href="/preventa.html"><img src="/assets/investor-after.jpg" alt=""><div><h3>Property pre-sales</h3><p>Explore a home on a virtual tour before construction begins.</p><strong>Virtual tour (ES) &nbsp;↗</strong></div></a>
+<a class="case" href="/engineering.html"><img src="/assets/drone-live-after.jpg" alt=""><div><h3>Engineering and construction</h3><p>See how the proposed buildings fit on the site with an aerial overlay.</p><strong>Aerial view (ES) &nbsp;↗</strong></div></a>
+</div></section>
+
+<section id="solutions" class="py-12 bg-white border-y border-slate-200">
+  <div class="container-narrow mx-auto px-4 sm:px-6">
+<h2 class="text-3xl font-bold">How we work</h2>
+<div class="grid md:grid-cols-2 gap-8 mt-6 text-slate-600 leading-7">
+<p><strong class="block text-slate-900 mb-2">1. Choose a market</strong>We compare demand in Spain, Mexico, Colombia, Chile and Peru to decide where to start and how to position your product.</p>
+<p><strong class="block text-slate-900 mb-2">2. Plan a pilot</strong>We meet with developers, contractors or asset managers to agree on what to test and how to measure results.</p></div></div></section>
+<section class="py-12 bg-gradient-to-r from-kairu-600 to-kairu-800 text-white">
+  <div class="container-narrow mx-auto px-4 sm:px-6 flex flex-wrap gap-6 justify-between items-center"><h2 class="text-3xl font-bold">Which market interests you?</h2><a href="/en/contact.html" class="bg-white text-kairu-700 font-semibold rounded-xl px-5 py-3">Contact us ↗</a></div></section>
 </main>
-
-
 <footer class="py-10 border-t border-slate-200/60 text-sm text-slate-500">
 
 <div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
