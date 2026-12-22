@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kairu Tech · PropTech</title>
-  <meta name="description" content="Ayudamos a startups y empresas tecnológicas de PropTech, Digital Twin, Smart Buildings e Infrastructure AI a explorar y entrar en España y LATAM.">
+  <meta name="description" content="Ayudamos a empresas tecnológicas de PropTech, gemelos digitales, edificios inteligentes e IA para infraestructuras a explorar y entrar en España y LATAM.">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -39,7 +39,49 @@
     }
     .container-narrow { max-width: 1100px; }
   </style>
-<link rel="stylesheet" href="assets/brand/theme.css?v=2">
+<link rel="stylesheet" href="assets/brand/theme.css?v=a2">
+<style>
+#ejemplos{background:#fbf8f2;color:#081f30;padding:clamp(32px,4vw,62px) 5%;border-bottom:1px solid #d5e0dc;scroll-margin-top:84px}
+
+.examples{max-width:1120px;margin:auto}
+.examples small{font-weight:800;color:#056568;letter-spacing:2px}
+.examples small:before{content:"";display:inline-block;width:28px;height:2px;background:#c36b43;vertical-align:middle;margin-right:12px}
+
+.examples h1{font-size:clamp(36px,4.2vw,62px);font-weight:800;line-height:1.07;margin:12px 0 16px;letter-spacing:-.055em}
+.examples h1 span{color:#056568}
+
+.examples p{font-size:17px;color:#425561;line-height:1.55}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:30px}
+
+.duo article{min-width:0;border-radius:18px;overflow:hidden;background:white;border:1px solid #dae2dc;display:flex;flex-direction:column}
+
+.scene{position:relative;aspect-ratio:1.8;--x:50%;isolation:isolate}
+.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scene img+img{clip-path:inset(0 0 0 var(--x))}
+
+.scene input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.scene:focus-within{outline:4px solid #c36b43;outline-offset:-5px}
+
+.scene i{position:absolute;height:100%;width:2px;background:white;left:var(--x);transform:translateX(-50%);box-shadow:0 0 5px #0005}
+
+.scene i:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:700 22px/40px Arial;width:40px;text-align:center;border-radius:50%;background:white;color:#053e46;box-shadow:0 2px 10px #0003}
+
+.scene b{position:absolute;bottom:14px;left:14px;color:#fff;font-size:12px;background:#081f30cc;border-radius:6px;padding:5px 10px}
+.scene b+b{left:auto;right:14px}
+
+.caption{padding:24px;display:flex;flex-direction:column;flex:1}
+.caption h2{font-size:clamp(23px,2.1vw,30px);font-weight:800;line-height:1.2}
+.caption p{margin:10px 0 20px;font-size:16px}
+.caption a{margin-top:auto;align-self:start;padding:12px 17px;background:#053e46;color:white;border-radius:10px;font-weight:650;font-size:15px}
+.caption a:hover{background:#056568}
+
+@media(max-width:760px){.duo{grid-template-columns:1fr}
+.caption{padding:19px}
+}
+
+.scene input{touch-action:pan-y}
+.scene{overflow:hidden}
+</style>
 </head>
 
 <body class="antialiased text-slate-800 bg-gradient-to-b from-white to-slate-50">
@@ -59,21 +101,22 @@
         </div>
       </a>
 
-      <div class="hidden lg:flex items-center ml-auto pl-12 xl:pl-20">
+      <div class="hidden xl:flex items-center ml-auto pl-12 xl:pl-20">
         <nav class="flex items-center gap-10 text-[15px] font-medium text-slate-700">
-          <a href="/servicios.html" class="transition hover:text-kairu-600">Paquetes</a>
+          <a href="/servicios.html" class="transition hover:text-kairu-600">Servicios</a>
           <a href="/proptech.html" class="text-kairu-600">PropTech</a>
-          <a href="/govtech-security.html" class="transition hover:text-kairu-600">Public Sector</a>
+          <a href="/govtech-security.html" class="transition hover:text-kairu-600">Sector público</a>
           <a href="/kids.html" class="transition hover:text-kairu-600">EdTech</a>
           <a href="/contacto.html" class="transition hover:text-kairu-600">Contacto</a>
           <a href="/legal.html" class="transition hover:text-kairu-600">Legal</a>
+        <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
         </nav>
 
         <div class="flex items-center gap-5 ml-10">
           <div class="flex items-center gap-2 text-[15px] font-medium text-slate-500">
             <span class="text-slate-900">ES</span>
             <span class="text-slate-300">/</span>
-            <a href="/en/" class="transition hover:text-kairu-600">EN</a>
+            <a href="/en/proptech.html" class="transition hover:text-kairu-600">EN</a>
           </div>
 
           <a href="/contacto.html" class="inline-flex items-center rounded-[20px] bg-kairu-600 px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-kairu-700">
@@ -82,7 +125,7 @@
         </div>
       </div>
 
-      <button id="menuBtn" class="lg:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Abrir menú" aria-expanded="false">
+      <button id="menuBtn" class="xl:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700" aria-label="Abrir menú" aria-expanded="false">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
         </svg>
@@ -90,18 +133,19 @@
     </div>
   </div>
 
-  <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white lg:hidden">
+  <div id="mobileMenu" class="hidden border-t border-slate-200 bg-white xl:hidden">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 py-4 flex flex-col text-sm font-medium text-slate-700">
-      <a href="/servicios.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Paquetes</a>
+      <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
+      <a href="/servicios.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Servicios</a>
       <a href="/proptech.html" class="py-3 border-b border-slate-100 text-kairu-600">PropTech</a>
-      <a href="/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Public Sector</a>
+      <a href="/govtech-security.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Sector público</a>
       <a href="/kids.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">EdTech</a>
       <a href="/contacto.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Contacto</a>
       <a href="/legal.html" class="py-3 border-b border-slate-100 hover:text-kairu-600">Legal</a>
       <div class="flex items-center gap-2 py-3 text-slate-500">
         <span class="text-slate-900">ES</span>
         <span class="text-slate-300">/</span>
-        <a href="/en/" class="hover:text-kairu-600">EN</a>
+        <a href="/en/proptech.html" class="hover:text-kairu-600">EN</a>
       </div>
       <a href="/contacto.html" class="mt-2 inline-flex w-max items-center rounded-full bg-kairu-600 px-5 py-2.5 font-semibold text-white hover:bg-kairu-700">
         Hablemos
@@ -112,20 +156,33 @@
 
 <main>
 
+<section id="ejemplos"><div class="examples"><small>PROPTECH</small><h1>Del terreno <span>al proyecto.</span></h1><p>Desliza la línea para explorar cada ejemplo.</p><div class="duo">
+<article>
+<div class="scene"><img src="/assets/investor-before.jpg" alt="Parcela"><img src="/assets/investor-after.jpg" alt="Vista interior"><b>Vuelo de dron</b><b>Visita virtual</b><i aria-hidden="true"></i>
+<input aria-label="Comparar imágenes de Preventa inmobiliaria" type="range" min="0" max="100" value="50" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
+<div class="caption"><h2>Preventa inmobiliaria</h2><p>Muestra cómo se presenta una vivienda a distancia, desde el vuelo del dron hasta la visita virtual.</p><a href="/preventa.html" aria-label="Ver ejemplo interactivo de Preventa inmobiliaria">Ver ejemplo interactivo　↗</a></div>
+</article>
+
+<article>
+<div class="scene"><img src="/assets/drone-live-before.jpg" alt="Vista aérea"><img src="/assets/drone-live-after.jpg" alt="Con proyecto"><b>Vista aérea</b><b>Con proyecto</b><i aria-hidden="true"></i>
+<input aria-label="Comparar imágenes de Ingeniería y obra" type="range" min="0" max="100" value="50" oninput="this.parentNode.style.setProperty('--x',this.value+'%')"></div>
+<div class="caption"><h2>Ingeniería y obra</h2><p>Superpón los edificios previstos a una vista aérea para revisar su ubicación y la distancia entre ellos.</p><a href="/engineering.html" aria-label="Ver ejemplo interactivo de Ingeniería y obra">Ver ejemplo interactivo　↗</a></div>
+</article>
+</div></div></section>
 <section data-intro class="py-16 sm:py-20">
   <div class="mx-auto px-4 sm:px-6 container-narrow">
     <div class="grid md:grid-cols-2 gap-10 items-start">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-slate-200 bg-white text-xs text-slate-600">
-          PropTech · Digital Twin · Smart Buildings · Smart Cities · Infrastructure AI
+          PropTech · Gemelos digitales · Edificios inteligentes · Ciudades inteligentes · IA para infraestructuras
         </div>
 
-        <h1 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.95] tracking-tight">
+        <h2 class="mt-5 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.95] tracking-tight">
           Expansión para empresas de <span class="text-kairu-600">PropTech</span> en España y LATAM
-        </h1>
+        </h2>
 
         <p class="mt-8 text-lg leading-9 text-slate-600">
-          Kairu Tech ayuda a startups y empresas tecnológicas internacionales de <strong>PropTech, Digital Twin, Smart Buildings, Workplace Tech, Construction Tech e Infrastructure AI</strong> a detectar oportunidades reales en <strong>España y otros mercados hispanohablantes</strong>.
+          Kairu Tech ayuda a empresas tecnológicas internacionales de <strong>PropTech, gemelos digitales, edificios inteligentes, tecnología para espacios de trabajo, tecnología para la construcción e IA para infraestructuras</strong> a detectar oportunidades reales en <strong>España y otros mercados hispanohablantes</strong>.
         </p>
 
         <p class="mt-6 text-lg leading-9 text-slate-600">
@@ -148,35 +205,35 @@
 
         <div class="mt-8 space-y-8">
           <div>
-            <p class="text-xl font-semibold text-slate-800">Startups PropTech</p>
+            <p class="text-xl font-semibold text-slate-800">Empresas emergentes PropTech</p>
             <p class="mt-2 text-lg leading-8 text-slate-600">
               Empresas que quieren validar España o LATAM como mercado antes de una apuesta mayor.
             </p>
           </div>
 
           <div>
-            <p class="text-xl font-semibold text-slate-800">Digital Twin y visualización</p>
+            <p class="text-xl font-semibold text-slate-800">Gemelos digitales y visualización</p>
             <p class="mt-2 text-lg leading-8 text-slate-600">
-              Plataformas que buscan pilotos, partners o primeras conversaciones comerciales.
+              Plataformas que buscan pilotos, socios o primeras conversaciones comerciales.
             </p>
           </div>
 
           <div>
-            <p class="text-xl font-semibold text-slate-800">Smart Buildings y Workplace Tech</p>
+            <p class="text-xl font-semibold text-slate-800">Edificios inteligentes y tecnología para espacios de trabajo</p>
             <p class="mt-2 text-lg leading-8 text-slate-600">
               Soluciones para edificios inteligentes, operaciones, activos o experiencia del usuario.
             </p>
           </div>
 
           <div>
-            <p class="text-xl font-semibold text-slate-800">Infrastructure AI y Smart Cities</p>
+            <p class="text-xl font-semibold text-slate-800">IA para infraestructuras y Ciudades inteligentes</p>
             <p class="mt-2 text-lg leading-8 text-slate-600">
               Tecnologías aplicadas a infraestructuras, entorno urbano, movilidad o gestión pública del espacio construido.
             </p>
           </div>
 
           <div>
-            <p class="text-xl font-semibold text-slate-800">Construction Tech</p>
+            <p class="text-xl font-semibold text-slate-800">Tecnología para la construcción</p>
             <p class="mt-2 text-lg leading-8 text-slate-600">
               Scaleups que quieren explorar el mercado local antes de abrir equipo o estructura propia.
             </p>
@@ -221,14 +278,14 @@
           Desarrollo
         </div>
 
-        <h3 class="mt-4 text-xl font-bold">Desarrollo de negocio y partners</h3>
+        <h3 class="mt-4 text-xl font-bold">Desarrollo de negocio y socios</h3>
 
         <p class="mt-3 text-slate-600">
           Identificamos colaboradores, abrimos conversaciones relevantes y exploramos posibles pilotos o casos de uso con actores del ecosistema.
         </p>
 
         <ul class="mt-5 space-y-3 text-sm text-slate-700">
-          <li>• Búsqueda de colaboradores y partners estratégicos</li>
+          <li>• Búsqueda de colaboradores y socios estratégicos</li>
           <li>• Apertura de conversaciones con cuentas relevantes</li>
           <li>• Exploración de pilotos y casos de uso</li>
           <li>• Seguimiento comercial inicial</li>
@@ -265,7 +322,7 @@
       <div class="card p-7">
         <h3 class="text-xl font-bold">Modelo flexible</h3>
         <p class="mt-3 text-slate-600">
-          Sprint de validación, apertura de partners o apoyo comercial según la etapa y los objetivos de cada empresa.
+          Fase de validación, búsqueda de socios o apoyo comercial según la etapa y los objetivos de cada empresa.
         </p>
       </div>
     </div>
@@ -296,7 +353,8 @@
 
 <footer class="py-10 border-t border-slate-200/60 text-sm text-slate-500">
   <div class="mx-auto px-4 sm:px-6 container-narrow flex flex-col md:flex-row items-center justify-between gap-4">
-    <p>© <span id="year"></span> Kairu Tech · Madrid & London</p>
+    <p>© <span id="year"></span> Kairu Tech · Madrid y Londres</p>
+    <a class="client-area" href="/crm/portal/"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>Área de clientes</a>
     <div class="flex items-center gap-4">
       <a href="/legal.html" class="hover:text-kairu-600">Legal</a>
       <a href="/contacto.html" class="hover:text-kairu-600">Contacto</a>
