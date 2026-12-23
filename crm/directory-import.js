@@ -144,7 +144,7 @@
       }
       return { d, row, split };
     });
-    s.filter = 'all';
+    s.filter = 'ok';
     s.page = 0;
     s.step = 3;
   }
@@ -403,21 +403,43 @@
     return result;
   }
   function preview() {
-    const { list, counts } = plan(),
-      filtered = list.filter((r) => r.tags.includes(s.filter));
-    s.page = Math.min(s.page, Math.max(0, Math.ceil(filtered.length / 20) - 1));
+    const {list,counts}=plan();
+    const labels={ok:'Listas para importar', pending:'Pendientes de revisión', excluded:'Duplicadas u omitidas'};
+    for(const r of list){
+      if(r.tags.includes('ok')) continue;
+      r.tags.push(r.tags.some(k=>['review','bad','missing'].includes(k))?'pending':'excluded');
+    }
+    const filtered=list.filter(r=>r.tags.includes(s.filter));
+    s.page=Math.min(s.page,Math.max(0,Math.ceil(filtered.length/20)-1));
+    const controls=
+      (s.step === 3
+        ? '<p>' + btn('back', 'Mapeo') + (counts.ok ? btn('class', 'Comprobar las '+counts.ok+' válidas') : '') + '</p>'
+        : '<label>Solo para fichas nuevas ' +
+          choices(
+            'status',
+            [
+              ['', 'Prospección · sin estado de cliente'],
+              ['Actual', 'Cliente actual · sin licencias'],
+            ],
+            s.status,
+          ) +
+          '</label>'+
+          (s.extended?'<label style="display:flex;align-items:center;gap:8px"><input style="width:18px;height:18px;min-height:18px" id="di-fill" type="checkbox" '+(s.fillBlank?'checked':'')+'>Completar campos vacíos de cuentas al añadir contactos</label><p>Solo web, país, región, provincia, municipio, dirección y sector de la ficha del proyecto. No se modifican contactos existentes.</p>':'<p>Modo compatible con la consulta 46. Para completar campos vacíos y comprobar coincidencias en el servidor se necesita el complemento 54.</p>')+
+          '<p>Sin oportunidades ni envíos. Se omiten ' +
+          counts.skip +
+          ' filas.</p>' +
+          btn('review', 'Volver') +
+          (counts.ok ? btn('save', 'Importar todas las válidas sin duplicar (' + counts.ok + ')') : ''));
+    const cards=Object.entries(labels).map(([k,label],i)=>
+      '<button type="button" data-di="filter" data-i="'+k+'" aria-pressed="'+(s.filter===k)+
+      '" style="text-align:left;padding:14px;background:'+['#e1f5ee','#fff2da','#edf2f6'][i]+
+      ';color:#123345;border:2px solid '+(s.filter===k?'#10635e':'transparent')+'"><strong style="display:block;font-size:24px">'+
+      list.filter(r=>r.tags.includes(k)).length+'</strong>'+label+'</button>').join('');
     return (
-      '<p>' +
-      Object.entries(groups)
-        .map(([k, t]) => btn('filter', t + ' · ' + counts[k], k))
-        .join('') +
-      '</p>' +
-      '<h3>' +
-      groups[s.filter] +
-      ' · ' +
-      filtered.length +
-      ' filas</h3>' +
-      '<p><strong>'+counts.ok+' filas válidas · '+counts.skip+' pendientes u omitidas</strong></p>'+
+      '<div class="fields">'+cards+'</div><p>Se importan todas las filas válidas del archivo, aunque cambies de filtro. Las demás quedan fuera.</p>'+
+      controls+'<details><summary>Más filtros · '+list.length+' filas (las categorías pueden coincidir)</summary>'+
+      Object.entries(groups).map(([k,t])=>btn('filter',t+' · '+counts[k],k)).join('')+'</details>'+
+      '<h3>'+(labels[s.filter]||groups[s.filter])+' · '+filtered.length+' filas</h3>'+
       btn('issues','Descargar incidencias en Excel')+
       btn('reject', 'CSV de omitidas y pendientes') +
       (s.step === 3 ? btn('allnames', 'Aceptar separaciones de nombre y cargo') : '') +
@@ -442,25 +464,7 @@
         .join('') +
       '</tbody></table></div>' +
       (s.page ? btn('prev', 'Anterior') : '') +
-      (filtered.length > (s.page + 1) * 20 ? btn('next', 'Más filas') : '') +
-      (s.step === 3
-        ? '<p>' + btn('back', 'Mapeo') + btn('class', 'Revisar filas válidas') + '</p>'
-        : '<label>Solo para fichas nuevas ' +
-          choices(
-            'status',
-            [
-              ['', 'Prospección · sin estado de cliente'],
-              ['Actual', 'Cliente actual · sin licencias'],
-            ],
-            s.status,
-          ) +
-          '</label>'+
-          (s.extended?'<label style="display:flex;align-items:center;gap:8px"><input style="width:18px;height:18px;min-height:18px" id="di-fill" type="checkbox" '+(s.fillBlank?'checked':'')+'>Completar campos vacíos de cuentas al añadir contactos</label><p>Solo web, país, región, provincia, municipio, dirección y sector de la ficha del proyecto. No se modifican contactos existentes.</p>':'<p>Modo compatible con la consulta 46. Para completar campos vacíos y comprobar coincidencias en el servidor se necesita el complemento 54.</p>')+
-          '<p>Sin oportunidades ni envíos. Se omiten ' +
-          counts.skip +
-          ' filas.</p>' +
-          btn('review', 'Volver') +
-          (counts.ok ? btn('save', 'Importar registros válidos (' + counts.ok + ')') : ''))
+      (filtered.length > (s.page + 1) * 20 ? btn('next', 'Más filas') : '')
     );
   }
   function draw() {
@@ -571,7 +575,7 @@
         btn('start', 'Volver');
     else
       body =
-        s.history
+        (s.step===5?'<h3>Importación completada · '+s.history.length+' bloques</h3><p>Las incidencias del archivo se indican en el primer bloque.</p>':'')+s.history
           .map(
             (h) =>
               '<section class="card"><strong>' +
@@ -623,8 +627,75 @@
     dlg.scrollTop = 0;
   }
   const val = (k) => $('di-' + k)?.value.trim() || '';
+  // Keep each account together so its version and links are checked once.
+  function makeJob(batch,counts,list){
+    const sizes=new Map();
+    for(const r of list)if(r.group)sizes.set(r.group,(sizes.get(r.group)||0)+1);
+    const parts=[];
+    for(const group of batch){
+      const size=sizes.get(group);
+      let part=parts.at(-1);
+      if(!part||part.size+size>25){
+        part={id:crypto.randomUUID(),size:0,batch:[]};
+        parts.push(part);
+      }
+      part.batch.push(group);
+      part.size+=size;
+    }
+    parts.forEach((part,i)=>{
+      const suffix=parts.length>1?' · '+(i+1)+'/'+parts.length:'';
+      // File-level omissions are reported only on the first receipt.
+      part.payload={project:s.id,file:s.file.slice(0,300-suffix.length)+suffix,
+        source:s.source,status:s.status,batch:part.batch,
+        counts:i?{dup:0,bad:0,missing:0,review:0,skip:0}:counts,
+        ...(s.extended?{fillBlank:Boolean(s.fillBlank)}:{})};
+    });
+    return {parts,extended:s.extended,total:counts.ok,done:0,receipts:[]};
+  }
+  function showProgress(job,message=''){
+    const n=job.receipts.length;
+    dlg.innerHTML='<h2>Importar contactos · '+esc(s.project)+'</h2>'+
+      '<progress style="width:100%;accent-color:#12655d" max="'+job.total+'" value="'+job.done+'"></progress>'+
+      '<p role="status">'+job.done+' de '+job.total+' filas confirmadas · '+
+      (n===job.parts.length?'Actualizando el directorio':'Bloque '+(n+1)+' de '+job.parts.length)+'</p>'+
+      '<p>La reanudación solo está disponible en esta ventana. Cada bloque tiene su propio registro en el historial.</p>'+
+      '<p role="alert">'+esc(message)+'</p>'+
+      (message?btn('resume',n===job.parts.length?'Actualizar sin volver a importar':'Reanudar importación')+btn('close','Cerrar'):'');
+    dlg.scrollTop=0;
+  }
+  async function processJob(){
+    const current=s, job=s.job;
+    try{
+      while(job.receipts.length<job.parts.length){
+        showProgress(job);
+        const part=job.parts[job.receipts.length];
+        const receipt=await rpc('save',{p_id:part.id,p_payload:part.payload},job.extended);
+        if(s!==current)return;
+        if(receipt?.id!==part.id)throw Error('No se ha podido confirmar el bloque.');
+        job.receipts.push(receipt);
+        job.done+=part.size;
+      }
+      showProgress(job);
+      await load();
+      if(s!==current)return;
+      if(!directoryReady||error)throw Error('Directorio pendiente de actualizar.');
+      s.history=job.receipts.slice().reverse();
+      s.step=5;
+      s.job=null;
+      draw();
+    }catch(e){
+      if(s!==current) return;
+      const saved=job.receipts.length===job.parts.length;
+      showProgress(job,saved?'Todo guardado. Falta actualizar el directorio.':
+        (e.code==='57014'?'Consulta cancelada (57014).':e.message)+
+        ' El bloque actual no está confirmado. Al reanudar se conserva su identificador. Si persiste, revisa el historial antes de volver a cargar el archivo.');
+    }
+  }
+  function allowClose(){
+    return !s?.job||confirm('Al cerrar perderás la reanudación. Los bloques guardados se conservan. Actualiza el CRM y revisa el historial antes de volver a importar. ¿Cerrar?');
+  }
   async function action(a, i) {
-    if (a === 'close') return dlg.close();
+    if (a === 'close') return allowClose() && dlg.close();
     if (a === 'csv') return csv([], 'Plantilla');
     if (a === 'xlsx'||a==='issues') {
       const book = new ExcelJS.Workbook(),
@@ -716,12 +787,22 @@
       const current=s;
       const {list,batch}=plan();
       if(!batch.length)throw Error('No hay filas válidas. Revisa las incidencias.');
-      const result=await rpc('check',{p_payload:{project:s.id,batch:batch.map(({account,aid,rid})=>({account:{name:account.name},aid,rid}))}},true)
-        .catch(e=>{if(e.code==='PGRST202'||e.code==='42883')return null;throw e;});
-      if(!s||current!==s)return;
-      s.extended=Array.isArray(result?.conflicts);
-      if(s.extended&&result.conflicts.length){
-        const blockedGroups=new Set(result.conflicts.map(i=>batch[i]).filter(Boolean));
+      const blockedGroups=new Set();
+      s.extended=true;
+      for(let n=0;n<batch.length;n+=25){
+        const part=batch.slice(n,n+25);
+        dlg.querySelector('[role=alert]').textContent='Comprobando cuentas '+(n+1)+'–'+Math.min(n+25,batch.length)+' de '+batch.length;
+        const result=await rpc('check',{p_payload:{project:s.id,batch:part.map(({account,aid,rid})=>({account:{name:account.name},aid,rid}))}},true)
+          .catch(e=>{if(!n && ['PGRST202','42883'].includes(e.code))return 'legacy';throw e;});
+        if(current!==s)return;
+        if(result==='legacy'&&!n){s.extended=false;break;}
+        if(!Array.isArray(result?.conflicts))throw Error('No se pudieron comprobar las cuentas.');
+        for(const i of result.conflicts){
+          if(!part[i])throw Error('Resultado de coincidencias inesperado.');
+          blockedGroups.add(part[i]);
+        }
+      }
+      if(blockedGroups.size){
         for(const r of list)if(blockedGroups.has(r.group))s.conflicts.add(r.row);
         s.filter='review';s.page=0;draw();
         dlg.querySelector('[role=alert]').textContent='Se han separado las cuentas en conflicto. Revisa las incidencias o continúa con las filas válidas.';
@@ -731,7 +812,7 @@
       s.step = 4;
       s.filter = 'ok';
       s.page = 0;
-      s.batchId = crypto.randomUUID();
+
     }
     if (a === 'reject')
       return csv(
@@ -742,12 +823,12 @@
         ['Fila', 'Motivo'],
       );
     if (a === 'save') {
-      const { counts, batch } = plan();
+      const { counts, batch, list } = plan();
       if(!directoryReady||error)throw Error('Actualiza el directorio antes de guardar.');
       if (
         !batch.length ||
         !confirm(
-          '¿Importar ' +
+          'Cada bloque se guarda y se deshace por separado. ¿Importar ' +
             counts.ok +
             ' filas en ' +
             s.project +
@@ -757,16 +838,9 @@
         )
       )
         return;
-      const result = await rpc('save', {
-        p_id: s.batchId,
-        p_payload: { project: s.id, file: s.file, source: s.source, status: s.status, counts, batch,
-          ...(s.extended?{fillBlank:Boolean(s.fillBlank)}:{}) },
-      },s.extended);
-      if (!s) return;
-      s.history = [result];
-      s.step = 5;
-      await load();
+      s.job=makeJob(batch,counts,list);
     }
+    if(a==='save'||a==='resume')return processJob();
     if (a === 'undo') {
       if (
         !confirm(
@@ -801,7 +875,7 @@
         draw();
       }
       const out = dlg.querySelector('[role=alert]');
-      out.textContent = e.code === 'PGRST202'
+      out.textContent = a==='class' && e.code==='57014' ? 'Comprobación cancelada (57014). Todavía no se ha guardado ninguna fila en este paso.' : e.code === 'PGRST202'
         ? (s.extended||s.history?.some(h=>h.mixed54&&h.id===i)?'Revisa el complemento 54.':'Falta instalar la consulta 46.')
         : e.message;
       out.scrollIntoView();
@@ -811,19 +885,21 @@
   }
   document.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('[data-action="directory-import"]')) {
+      if(dlg?.open)return;
       if (!directoryReady || error) return toast('Actualiza el directorio antes de importar.');
       if (!dlg) {
         dlg = document.createElement('dialog');
         dlg.id = 'di-dialog';
         document.body.append(dlg);
         dlg.addEventListener('cancel', (e) => {
-          if (dlg.hasAttribute('aria-busy')) e.preventDefault();
+          if (dlg.hasAttribute('aria-busy')||!allowClose()) e.preventDefault();
         });
         dlg.addEventListener('close', () => {
           s = null;
           dlg.replaceChildren();
         });
         dlg.addEventListener('change', (e) => {
+          if(!s||dlg.hasAttribute('aria-busy'))return;
           if(e.target.id==='di-fill')s.fillBlank=e.target.checked;
           if (!(e.target instanceof HTMLSelectElement)) return;
           if (e.target.id === 'di-sheet') run('sheet', e.target.value);
